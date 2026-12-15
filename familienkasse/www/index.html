@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Familienkasse</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: schmale Kopfzeile mit Jahr, Reiter, darunter eine Spalte aus Karten. Zwei Parteien = zwei feste Farben. */
+:root{--bg:#eef1f4;--card:#ffffff;--ink:#191919;--muted:#666666;--line:#dde2e8;--accent:#1757ac;--on-accent:#ffffff;--a:#257de0;--b:#f47230;--good:#008a17;--soft:#f4f6f9;
+--display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101214;--card:#191919;--ink:#efefef;--muted:#9c9c9c;--line:#2e3134;--accent:#6aabf1;--on-accent:#0b1b30;--a:#338ced;--b:#e76624;--good:#0aac23;--soft:#222527;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101214;--card:#191919;--ink:#efefef;--muted:#9c9c9c;--line:#2e3134;--accent:#6aabf1;--on-accent:#0b1b30;--a:#338ced;--b:#e76624;--good:#0aac23;--soft:#222527;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:500}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.muted{color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
+.sw.a{background:var(--a)}.sw.b{background:var(--b)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 0 10px}
+header h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
+header .sub{font-size:13px}
+.hctl{display:flex;gap:8px;align-items:center}
+.hctl select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;font-weight:600}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:14px}
+nav a{padding:9px 12px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+nav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+.note{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border:1px dashed var(--line);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:14px}
+</style>
+<header>
+  <div>
+    <h1>Familienkasse</h1>
+    <div class="sub muted" id="parties">Kostenteilung</div>
+  </div>
+  <div class="hctl">
+    <label class="muted" for="year">Jahr</label>
+    <select id="year"></select>
+    <button class="btn" id="btn-settings" type="button">Einstellungen</button>
+  </div>
+</header>
+<nav aria-label="Bereiche">
+  <a href="#uebersicht">Übersicht</a>
+  <a href="#fixkosten">Fixkosten</a>
+  <a href="#rechnungen">Rechnungen</a>
+  <a href="#abrechnung">Abrechnung</a>
+</nav>
+<div class="note" id="status">Daten werden geladen …</div>
+<div class="note" id="demo" hidden><span>Du siehst Beispieldaten zum Ausprobieren.</span><button class="btn sm" id="btn-demo" type="button">Beispiele löschen</button></div>
+
+<style>
+.hero{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;border-left:5px solid var(--accent)}
+.hero .big{font:700 40px/1.05 var(--display);letter-spacing:-.02em}
+.hero .dir{font-weight:600;font-size:16px}
+.quick{display:flex;flex-wrap:wrap;gap:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font:700 22px/1.2 var(--display);margin:2px 0}
+.tile .s{font-size:12.5px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.card h2{font-size:17px;font-weight:700;margin-bottom:2px}
+.card .cap{font-size:13px;color:var(--muted);margin-bottom:8px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-bottom:6px}
+.chart{position:relative;min-width:0}
+.chart svg{display:block;touch-action:pan-y}
+.chart .ax{fill:var(--muted);font:11px var(--body)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .zero{stroke:var(--muted);stroke-width:1}
+.tip{position:absolute;top:0;transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:6px;padding:6px 9px;font-size:12.5px;line-height:1.4;pointer-events:none;white-space:nowrap;z-index:2}
+.tip b{font-weight:600}
+details{margin-top:8px;font-size:13px}
+summary{cursor:pointer;color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12.5px}
+td.n,th.n{text-align:right;white-space:nowrap}
+.kat{display:grid;grid-template-columns:minmax(90px,150px) 1fr auto;gap:8px 10px;align-items:center;font-size:14px}
+.kbar{display:flex;gap:2px;height:14px}
+.kbar i{display:block;height:100%;border-radius:0 4px 4px 0;min-width:2px}
+.kbar i.a{background:var(--a)}.kbar i.b{background:var(--b)}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}
+</style>
+<section id="v-uebersicht" hidden>
+  <div class="card hero">
+    <div>
+      <div class="muted" id="hero-k">Offener Betrag</div>
+      <div class="big" id="hero-v"></div>
+      <div class="dir" id="hero-d"></div>
+      <div class="muted" id="hero-s" style="font-size:13px;margin-top:4px"></div>
+    </div>
+    <div class="quick">
+      <button class="btn pri" type="button" data-new="fix">+ Fixkosten</button>
+      <button class="btn pri" type="button" data-new="re">+ Rechnung</button>
+      <button class="btn" type="button" data-new="za">+ Zahlung</button>
+    </div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="grid2">
+    <div class="card">
+      <h2>Anteile pro Monat</h2>
+      <div class="cap">Was die jeweils andere Seite pro Monat zu übernehmen hat</div>
+      <div class="legend" id="leg1"></div>
+      <div class="chart" id="ch-month"></div>
+      <details><summary>Monatswerte als Tabelle</summary><div class="scroll" id="tbl-month"></div></details>
+    </div>
+    <div class="card">
+      <h2>Aufgelaufener Saldo</h2>
+      <div class="cap" id="cap-saldo"></div>
+      <div class="chart" id="ch-saldo"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2>Nach Kategorie</h2>
+    <div class="cap">Geteilte Anteile im gewählten Jahr</div>
+    <div class="legend" id="leg2"></div>
+    <div class="kat" id="kat"></div>
+  </div>
+</section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.bar h2{font-size:20px}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border-left:4px solid var(--line)}
+.row.pa{border-left-color:var(--a)}.row.pb{border-left-color:var(--b)}
+.row .main{flex:1 1 240px;min-width:0}
+.row .t{font-weight:600;overflow-wrap:anywhere}
+.row .d{font-size:13px;color:var(--muted)}
+.row .amt{text-align:right}
+.row .amt b{font:700 17px var(--display)}
+.row .amt span{display:block;font-size:12.5px;color:var(--muted)}
+.chip{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:6px;color:var(--muted);font-weight:500}
+.chip.on{color:var(--good);border-color:var(--good)}
+</style>
+<section id="v-fixkosten" hidden>
+  <div class="bar"><div><h2>Fixkosten</h2><div class="muted" style="font-size:13px">Laufende Kosten mit Anteil. Bei einer Preisänderung den alten Eintrag beenden und einen neuen anlegen.</div></div><button class="btn pri" type="button" data-new="fix">+ Fixkosten</button></div>
+  <div class="list" id="list-fix"></div>
+</section>
+<section id="v-rechnungen" hidden>
+  <div class="bar"><div><h2 id="h-re">Rechnungen</h2><div class="muted" style="font-size:13px">Einmalige Rechnungen, die eine Seite bezahlt hat und die andere ganz oder teilweise übernimmt.</div></div><button class="btn pri" type="button" data-new="re">+ Rechnung</button></div>
+  <div class="list" id="list-re"></div>
+</section>
+
+<style>
+.sum td{font-weight:600;border-bottom:0}
+.final{display:grid;grid-template-columns:1fr auto;gap:6px 16px;font-size:15px}
+.final .tot{font:700 20px var(--display);border-top:2px solid var(--ink);padding-top:8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+h3.sec{font-size:16px;margin:0 0 6px}
+</style>
+<section id="v-abrechnung" hidden>
+  <div class="bar"><h2 id="h-ab">Abrechnung</h2>
+    <div class="acts"><button class="btn" type="button" id="btn-copy">Als Text kopieren</button><button class="btn pri" type="button" id="btn-settle">Restbetrag ausgleichen</button></div></div>
+  <div class="list">
+    <div class="card"><h3 class="sec" id="h-ab-a"></h3><div class="scroll" id="ab-a"></div></div>
+    <div class="card"><h3 class="sec" id="h-ab-b"></h3><div class="scroll" id="ab-b"></div></div>
+    <div class="card"><div class="bar" style="margin-bottom:4px"><h3 class="sec">Zahlungen zum Ausgleich</h3><button class="btn sm" type="button" data-new="za">+ Zahlung</button></div><div class="scroll" id="ab-z"></div></div>
+    <div class="card"><h3 class="sec">Ergebnis</h3><div class="final" id="ab-final"></div></div>
+  </div>
+</section>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0;width:min(480px,calc(100vw - 24px));max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+#frm{padding:18px;display:flex;flex-direction:column;gap:12px}
+#frm h2{font-size:20px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label,.f .lb{font-size:13px;font-weight:600}
+.f input,.f select,.f textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg label{border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;font-weight:500;font-size:14px}
+.seg input{position:absolute;opacity:0;width:auto}
+.seg label:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.hint{font-size:12.5px;color:var(--muted)}
+.err{color:#c62828;font-size:13.5px;font-weight:500}
+.fbtn{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:4px}
+.fbtn div{display:flex;gap:8px}
+</style>
+<dialog id="dlg"><form id="frm" novalidate></form></dialog>
+
+</div>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var EUR=new Intl.NumberFormat('de-AT',{style:'currency',currency:'EUR'});
+var eur=function(n){return EUR.format(n||0)};
+var num=function(v){var n=typeof v==='number'?v:parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:0};
+var r2=function(n){return Math.round(n*100)/100};
+var MON=['Jän','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+var MONL=['Jänner','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+var KATS=['Internet & Telefon','Versicherung','Strom & Energie','Wohnen & Haus','Auto','Abos','Steuern & Gebühren','Sonstiges'];
+var STEP={monatlich:1,quartal:3,jahr:12};
+var INT={monatlich:'monatlich',quartal:'vierteljährlich',jahr:'jährlich'};
+var COL={fix:'fixkosten',re:'rechnungen',za:'zahlungen'};
+
+var S={settings:{nameA:'Alex',nameB:'Eltern'},fix:[],re:[],za:[]};
+var db=null,mode='loading',readonly=false,NOW=new Date(),year=NOW.getFullYear(),view='uebersicht';
+var nm=function(p){return p==='B'?S.settings.nameB:S.settings.nameA};
+var oth=function(p){return p==='B'?'A':'B'};
+var shareOf=function(x){var b=num(x.betrag);return x.anteilArt==='betrag'?r2(Math.min(b,Math.max(0,num(x.anteilBetrag)))):r2(b*num(x.anteil)/100)};
+var shareTxt=function(x){return x.anteilArt==='betrag'?eur(shareOf(x)):num(x.anteil)+' %'};
+var pym=function(s){var m=/^(\d{4})-(\d{1,2})/.exec(String(s||''));return m?(+m[1])*12+(+m[2])-1:null};
+var fdate=function(s){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?m[3]+'.'+m[2]+'.'+m[1]:esc(s)};
+var fym=function(s){var k=pym(s);return k==null?'':MON[k%12]+' '+Math.floor(k/12)};
+
+/* ---------- Rechnen ---------- */
+function items(y){
+  var out=[];
+  S.fix.forEach(function(f){
+    var st=pym(f.von);if(st==null)return;
+    var en=f.bis?pym(f.bis):Infinity;if(en==null)en=Infinity;
+    var step=STEP[f.intervall]||1,b=num(f.betrag),a=num(f.anteil);
+    for(var m=0;m<12;m++){var k=y*12+m;if(k<st||k>en||(k-st)%step)continue;
+      out.push({typ:'fix',id:f.id,name:f.name,kat:f.kategorie,zahler:f.zahler==='B'?'B':'A',m:m,betrag:b,share:shareOf(f)})}
+  });
+  S.re.forEach(function(r){
+    var d=String(r.datum||'');if(+d.slice(0,4)!==y)return;
+    var m=Math.min(11,Math.max(0,(+d.slice(5,7)||1)-1)),b=num(r.betrag);
+    out.push({typ:'re',id:r.id,name:r.name,kat:r.kategorie,zahler:r.zahler==='B'?'B':'A',m:m,betrag:b,share:shareOf(r),datum:d})
+  });
+  return out;
+}
+function sums(y,upTo){
+  var a=0,b=0,pa=0,pb=0,n=0;if(upTo==null)upTo=11;
+  items(y).forEach(function(i){if(i.m<=upTo){if(i.zahler==='A')a+=i.share;else b+=i.share}});
+  S.za.forEach(function(z){if(+z.jahr===y){n++;if(z.von==='A')pa+=num(z.betrag);else pb+=num(z.betrag)}});
+  return{a:r2(a),b:r2(b),pa:r2(pa),pb:r2(pb),n:n,saldo:r2(a-b-pb+pa)};
+}
+function minYear(){
+  var y=NOW.getFullYear();
+  S.fix.forEach(function(f){var k=pym(f.von);if(k!=null)y=Math.min(y,Math.floor(k/12))});
+  S.re.forEach(function(r){var v=+String(r.datum||'').slice(0,4);if(v>1990)y=Math.min(y,v)});
+  S.za.forEach(function(z){var v=+z.jahr;if(v>1990)y=Math.min(y,v)});
+  return Math.max(y,NOW.getFullYear()-30);
+}
+function carry(y){var c=0;for(var v=minYear();v<y;v++)c+=sums(v).saldo;return r2(c)}
+/* Saldo > 0: B schuldet A */
+function dirText(v){return v>0?'von '+nm('B')+' an '+nm('A'):'von '+nm('A')+' an '+nm('B')}
+
+/* ---------- Anzeige ---------- */
+function render(){
+  $('#parties').textContent='Kostenteilung zwischen '+nm('A')+' und '+nm('B');
+  var ys=$('#year'),lo=minYear(),hi=Math.max(NOW.getFullYear()+1,year),h='';
+  for(var y=hi;y>=Math.min(lo,year);y--)h+='<option value="'+y+'"'+(y===year?' selected':'')+'>'+y+'</option>';
+  if(document.activeElement!==ys)ys.innerHTML=h;
+  var st=$('#status');
+  if(mode==='loading'){st.hidden=false}
+  else if(mode==='local'){st.hidden=false;st.textContent='Speichern ist in dieser Ansicht nicht möglich. Einträge bleiben nur, bis du die Seite schließt.'}
+  else if(mode==='error'){st.hidden=false;st.textContent='Die Familienkasse erreicht ihren Speicher gerade nicht. Angezeigt wird der letzte bekannte Stand.'}
+  else if(readonly){st.hidden=false;st.textContent='Du hast nur Leserechte. Zum Eintragen brauchst du die Freigabe als Mitwirkende/r.'}
+  else st.hidden=true;
+  var hasDemo=S.fix.concat(S.re,S.za).some(function(x){return x.beispiel});
+  $('#demo').hidden=!hasDemo;
+  ['uebersicht','fixkosten','rechnungen','abrechnung'].forEach(function(v){
+    $('#v-'+v).hidden=v!==view;
+    var a=document.querySelector('nav a[href="#'+v+'"]');if(v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  });
+  if(view==='uebersicht')rOverview();else if(view==='fixkosten')rFix();else if(view==='rechnungen')rRe();else rAb();
+}
+function legend(){return '<span><i class="sw a"></i>'+'Bezahlt von '+esc(nm('A'))+', Anteil '+esc(nm('B'))+'</span><span><i class="sw b"></i>'+'Bezahlt von '+esc(nm('B'))+', Anteil '+esc(nm('A'))+'</span>'}
+
+function rOverview(){
+  var s=sums(year),c=carry(year),tot=r2(s.saldo+c);
+  $('#hero-k').textContent='Offener Betrag bis Ende '+year;
+  $('#hero-v').textContent=eur(Math.abs(tot));
+  $('#hero-d').textContent=Math.abs(tot)<0.005?'Alles ausgeglichen':dirText(tot);
+  var sub='';
+  if(year===NOW.getFullYear()){var t=sums(year,NOW.getMonth());var cur=r2(t.saldo+c);
+    sub='Stand Ende '+MONL[NOW.getMonth()]+': '+eur(Math.abs(cur))+(Math.abs(cur)<0.005?'':' '+dirText(cur))}
+  $('#hero-s').textContent=sub;
+  var tile=function(k,v,x){return '<div class="card tile"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+x+'</div></div>'};
+  $('#tiles').innerHTML=
+    tile('<i class="sw a"></i>'+esc(nm('B'))+' an '+esc(nm('A')),eur(s.a),'Anteile '+year+' an Kosten, die '+esc(nm('A'))+' bezahlt hat')+
+    tile('<i class="sw b"></i>'+esc(nm('A'))+' an '+esc(nm('B')),eur(s.b),'Anteile '+year+' an Kosten, die '+esc(nm('B'))+' bezahlt hat')+
+    tile('Zahlungen für '+year,eur(s.pa+s.pb),s.n?s.n+(s.n===1?' Zahlung':' Zahlungen')+' erfasst':'Noch nichts ausgeglichen')+
+    tile('Übertrag aus Vorjahren',eur(Math.abs(c)),Math.abs(c)<0.005?'Vorjahre sind ausgeglichen':esc(dirText(c)));
+  $('#leg1').innerHTML=$('#leg2').innerHTML=legend();
+  var it=items(year),A=[],B=[],m;for(m=0;m<12;m++){A[m]=0;B[m]=0}
+  it.forEach(function(i){(i.zahler==='A'?A:B)[i.m]+=i.share});
+  chartMonths(A,B);chartSaldo(A,B);
+  var cum=0,t2='<table><thead><tr><th>Monat</th><th class="n">'+esc(nm('B'))+' an '+esc(nm('A'))+'</th><th class="n">'+esc(nm('A'))+' an '+esc(nm('B'))+'</th><th class="n">Saldo aufgelaufen</th></tr></thead><tbody>';
+  for(m=0;m<12;m++){cum+=A[m]-B[m];t2+='<tr><td>'+MONL[m]+'</td><td class="n">'+eur(A[m])+'</td><td class="n">'+eur(B[m])+'</td><td class="n">'+eur(cum)+'</td></tr>'}
+  $('#tbl-month').innerHTML=t2+'</tbody></table>';
+  var K={};it.forEach(function(i){var k=i.kat||'Sonstiges';K[k]=K[k]||{a:0,b:0};K[k][i.zahler==='A'?'a':'b']+=i.share});
+  var ks=Object.keys(K).sort(function(x,y){return K[y].a+K[y].b-K[x].a-K[x].b}),mx=0;
+  ks.forEach(function(k){mx=Math.max(mx,K[k].a+K[k].b)});
+  $('#kat').innerHTML=ks.length?ks.map(function(k){var v=K[k];
+    return '<div>'+esc(k)+'</div><div class="kbar" title="'+esc(nm('B')+' an '+nm('A')+': '+eur(v.a)+' · '+nm('A')+' an '+nm('B')+': '+eur(v.b))+'">'+
+      (v.a>0?'<i class="a" style="width:'+(v.a/mx*100).toFixed(2)+'%"></i>':'')+(v.b>0?'<i class="b" style="width:'+(v.b/mx*100).toFixed(2)+'%"></i>':'')+
+      '</div><div class="n" style="text-align:right">'+eur(v.a+v.b)+'</div>'}).join(''):'<div class="muted" style="grid-column:1/-1">Für '+year+' gibt es noch keine Einträge.</div>';
+}
+
+/* ---------- Diagramme ---------- */
+function ticks(lo,hi){
+  var span=Math.max(hi-lo,1),raw=span/4,p=Math.pow(10,Math.floor(Math.log10(raw))),s=[1,2,5,10].map(function(x){return x*p}).filter(function(x){return x>=raw})[0];
+  var t=[];for(var v=Math.floor(lo/s)*s;v<=Math.ceil(hi/s)*s+1e-9;v+=s)t.push(r2(v));return t;
+}
+var short=function(v){return new Intl.NumberFormat('de-AT',{maximumFractionDigits:0}).format(v)+' €'};
+function barPath(x,y,w,h){if(h<=0)return'';var r=Math.min(3,h,w/2);return 'M'+x+','+(y+h)+'V'+(y+r)+'Q'+x+','+y+' '+(x+r)+','+y+'H'+(x+w-r)+'Q'+(x+w)+','+y+' '+(x+w)+','+(y+r)+'V'+(y+h)+'Z'}
+function hover(wrap,L,gw,html){
+  var svg=wrap.querySelector('svg'),tip=wrap.querySelector('.tip'),ch=svg.querySelector('.cross');
+  var lv=function(){tip.hidden=true;if(ch)ch.style.display='none'};
+  var mv=function(e){var r=svg.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-L)/gw);if(i<0||i>11){lv();return}
+    tip.innerHTML=html(i);tip.hidden=false;var x=L+gw*(i+.5);tip.style.left=Math.min(Math.max(x,90),Math.max(90,r.width-90))+'px';
+    if(ch){ch.setAttribute('x1',x);ch.setAttribute('x2',x);ch.style.display=''}};
+  svg.addEventListener('pointermove',mv);svg.addEventListener('pointerdown',mv);svg.addEventListener('pointerleave',lv);
+}
+function frame(el,lo,hi){
+  var W=Math.max(260,el.clientWidth),H=210,L=46,R=10,T=34,B=22,tk=ticks(lo,hi),t0=tk[0],t1=tk[tk.length-1];
+  var y=function(v){return T+(H-T-B)*(1-(v-t0)/(t1-t0))},gw=(W-L-R)/12,s='';
+  tk.forEach(function(v){s+='<line class="'+(v===0?'zero':'grid')+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text class="ax" x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+short(v)+'</text>'});
+  for(var m=0;m<12;m++)s+='<text class="ax" x="'+(L+gw*(m+.5))+'" y="'+(H-6)+'" text-anchor="middle">'+(gw<30?MON[m][0]:MON[m])+'</text>';
+  return{W:W,H:H,L:L,T:T,B:B,y:y,gw:gw,s:s};
+}
+function chartMonths(A,B){
+  var el=$('#ch-month'),f=frame(el,0,Math.max.apply(null,A.concat(B,[10]))),bw=Math.max(3,Math.min(14,(f.gw-8)/2)),s=f.s;
+  for(var m=0;m<12;m++){var cx=f.L+f.gw*(m+.5),y0=f.y(0);
+    s+='<path fill="var(--a)" d="'+barPath(cx-bw-1,f.y(A[m]),bw,y0-f.y(A[m]))+'"/><path fill="var(--b)" d="'+barPath(cx+1,f.y(B[m]),bw,y0-f.y(B[m]))+'"/>'}
+  el.innerHTML='<div class="tip" hidden></div><svg width="'+f.W+'" height="'+f.H+'" role="img" aria-label="Anteile pro Monat '+year+'"><line class="cross grid" y1="'+f.T+'" y2="'+(f.H-f.B)+'" style="display:none"/>'+s+'</svg>';
+  hover(el,f.L,f.gw,function(i){return '<b>'+MONL[i]+' '+year+'</b><br><i class="sw a"></i>'+esc(nm('B'))+' an '+esc(nm('A'))+': '+eur(A[i])+'<br><i class="sw b"></i>'+esc(nm('A'))+' an '+esc(nm('B'))+': '+eur(B[i])});
+}
+function chartSaldo(A,B){
+  var el=$('#ch-saldo'),C=[],c=0,m;for(m=0;m<12;m++){c+=A[m]-B[m];C[m]=r2(c)}
+  $('#cap-saldo').textContent='Anteile '+year+' ohne Zahlungen. Über 0: offen von '+nm('B')+' an '+nm('A')+'. Unter 0: umgekehrt.';
+  var f=frame(el,Math.min.apply(null,C.concat([0])),Math.max.apply(null,C.concat([10]))),pts=C.map(function(v,i){return[f.L+f.gw*(i+.5),f.y(v)]});
+  var line=pts.map(function(p,i){return(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)}).join(''),y0=f.y(0),last=pts[11];
+  var s=f.s+'<path d="'+line+'L'+last[0]+','+y0+'L'+pts[0][0]+','+y0+'Z" fill="var(--accent)" opacity=".12"/><path d="'+line+'" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>'+
+    '<circle cx="'+last[0]+'" cy="'+last[1]+'" r="5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>'+
+    '<text x="'+(last[0]+4)+'" y="'+(last[1]-11)+'" text-anchor="end" style="fill:var(--ink);font:600 12.5px var(--body)">'+eur(C[11])+'</text>';
+  el.innerHTML='<div class="tip" hidden></div><svg width="'+f.W+'" height="'+f.H+'" role="img" aria-label="Aufgelaufener Saldo '+year+'"><line class="cross zero" y1="'+f.T+'" y2="'+(f.H-f.B)+'" style="display:none"/>'+s+'</svg>';
+  hover(el,f.L,f.gw,function(i){var v=C[i];return '<b>Ende '+MONL[i]+'</b><br>'+eur(Math.abs(v))+(Math.abs(v)<0.005?'':' '+esc(dirText(v)))});
+}
+
+/* ---------- Listen ---------- */
+function emptyBox(t){return '<div class="card empty">'+t+'</div>'}
+function rFix(){
+  var nowK=NOW.getFullYear()*12+NOW.getMonth();
+  var L=S.fix.slice().map(function(f){var st=pym(f.von),en=f.bis?pym(f.bis):Infinity;f._s=st!=null&&st>nowK?1:(en<nowK?2:0);return f})
+    .sort(function(a,b){return a._s-b._s||String(a.name).localeCompare(String(b.name),'de')});
+  $('#list-fix').innerHTML=L.length?L.map(function(f){
+    var b=num(f.betrag),sh=shareOf(f),z=f.zahler==='B'?'B':'A';
+    return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(f.name)+'<span class="chip'+(f._s===0?' on':'')+'">'+['aktiv','geplant','beendet'][f._s]+'</span>'+(f.beispiel?'<span class="chip">Beispiel</span>':'')+'</div>'+
+      '<div class="d">'+esc(f.kategorie||'Sonstiges')+' · bezahlt von '+esc(nm(z))+' · Anteil '+esc(nm(oth(z)))+': '+shareTxt(f)+'</div>'+
+      '<div class="d">'+fym(f.von)+' bis '+(f.bis?fym(f.bis):'laufend')+(f.notiz?' · '+esc(f.notiz):'')+'</div></div>'+
+      '<div class="amt"><b>'+eur(sh)+'</b><span>von '+eur(b)+' '+(INT[f.intervall]||'monatlich')+'</span></div>'+
+      '<button class="btn sm" type="button" data-edit="fix" data-id="'+esc(f.id)+'">Bearbeiten</button></div>'}).join(''):emptyBox('Noch keine Fixkosten. Trag zum Beispiel Internet oder eine Versicherung ein.');
+}
+function rRe(){
+  $('#h-re').textContent='Rechnungen '+year;
+  var L=S.re.filter(function(r){return +String(r.datum||'').slice(0,4)===year}).sort(function(a,b){return String(b.datum).localeCompare(String(a.datum))});
+  $('#list-re').innerHTML=L.length?L.map(function(r){
+    var b=num(r.betrag),sh=shareOf(r),z=r.zahler==='B'?'B':'A';
+    return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(r.name)+(r.beispiel?'<span class="chip">Beispiel</span>':'')+'</div>'+
+      '<div class="d">'+fdate(r.datum)+' · '+esc(r.kategorie||'Sonstiges')+' · bezahlt von '+esc(nm(z))+' · Anteil '+esc(nm(oth(z)))+': '+shareTxt(r)+(r.notiz?' · '+esc(r.notiz):'')+'</div></div>'+
+      '<div class="amt"><b>'+eur(sh)+'</b><span>von '+eur(b)+'</span></div>'+
+      '<button class="btn sm" type="button" data-edit="re" data-id="'+esc(r.id)+'">Bearbeiten</button></div>'}).join(''):emptyBox('Für '+year+' sind keine Rechnungen eingetragen.');
+}
+function grouped(z){
+  var G={},order=[];
+  items(year).forEach(function(i){if(i.zahler!==z)return;var k=i.typ+':'+i.id;if(!G[k]){G[k]={name:i.name,typ:i.typ,n:0,sum:0,share:i.share,datum:i.datum};order.push(k)}G[k].n++;G[k].sum+=i.share});
+  return order.map(function(k){G[k].sum=r2(G[k].sum);return G[k]});
+}
+function abTable(z){
+  var g=grouped(z),tot=0;if(!g.length)return '<div class="muted">Keine Einträge für '+year+'.</div>';
+  var h='<table><thead><tr><th>Posten</th><th>Berechnung</th><th class="n">Anteil</th></tr></thead><tbody>';
+  g.forEach(function(x){tot+=x.sum;h+='<tr><td>'+esc(x.name)+'</td><td class="muted">'+(x.typ==='fix'?x.n+' × '+eur(x.share):'Rechnung vom '+fdate(x.datum))+'</td><td class="n">'+eur(x.sum)+'</td></tr>'});
+  return h+'<tr class="sum"><td colspan="2">Summe</td><td class="n">'+eur(tot)+'</td></tr></tbody></table>';
+}
+function rAb(){
+  var s=sums(year),c=carry(year),tot=r2(s.saldo+c);
+  $('#h-ab').textContent='Abrechnung '+year;
+  $('#h-ab-a').innerHTML='<i class="sw a"></i>Anteil '+esc(nm('B'))+' (bezahlt von '+esc(nm('A'))+')';
+  $('#h-ab-b').innerHTML='<i class="sw b"></i>Anteil '+esc(nm('A'))+' (bezahlt von '+esc(nm('B'))+')';
+  $('#ab-a').innerHTML=abTable('A');$('#ab-b').innerHTML=abTable('B');
+  var Z=S.za.filter(function(z){return +z.jahr===year}).sort(function(a,b){return String(a.datum).localeCompare(String(b.datum))});
+  $('#ab-z').innerHTML=Z.length?'<table><thead><tr><th>Datum</th><th>Richtung</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+Z.map(function(z){var v=z.von==='A'?'A':'B';
+    return '<tr><td>'+fdate(z.datum)+'</td><td>'+esc(nm(v))+' an '+esc(nm(oth(v)))+(z.notiz?'<div class="muted" style="font-size:12.5px">'+esc(z.notiz)+'</div>':'')+'</td><td class="n">'+eur(num(z.betrag))+'</td><td class="n"><button class="btn sm" type="button" data-edit="za" data-id="'+esc(z.id)+'">Bearbeiten</button></td></tr>'}).join('')+'</tbody></table>':'<div class="muted">Für '+year+' wurde noch nichts bezahlt.</div>';
+  var row=function(k,v,cls){return '<div class="'+(cls||'')+'">'+k+'</div><div class="'+(cls||'')+'" style="text-align:right">'+v+'</div>'};
+  var sg=function(v){return (v<0?'− ':'')+eur(Math.abs(v))};
+  $('#ab-final').innerHTML=
+    row('Anteil '+esc(nm('B')),eur(s.a))+row('Anteil '+esc(nm('A')),'− '+eur(s.b))+
+    row('Zahlungen von '+esc(nm('B')),'− '+eur(s.pb))+row('Zahlungen von '+esc(nm('A')),eur(s.pa))+
+    row('Übertrag aus Vorjahren',sg(c))+
+    row(Math.abs(tot)<0.005?'Alles ausgeglichen':'Offen '+esc(dirText(tot)),eur(Math.abs(tot)),'tot');
+  $('#btn-settle').hidden=Math.abs(tot)<0.005;
+}
+function abText(){
+  var s=sums(year),c=carry(year),tot=r2(s.saldo+c),L=['Abrechnung '+year+' – '+nm('A')+' und '+nm('B'),''];
+  ['A','B'].forEach(function(z){L.push('Anteil '+nm(oth(z))+' (bezahlt von '+nm(z)+'):');var g=grouped(z);
+    if(!g.length)L.push('  –');g.forEach(function(x){L.push('  '+x.name+(x.typ==='fix'?' ('+x.n+' × '+eur(x.share)+')':' ('+fdate(x.datum)+')')+': '+eur(x.sum))});
+    L.push('  Summe: '+eur(z==='A'?s.a:s.b),'')});
+  L.push('Zahlungen von '+nm('B')+': '+eur(s.pb),'Zahlungen von '+nm('A')+': '+eur(s.pa),'Übertrag aus Vorjahren: '+(c<0?'-':'')+eur(Math.abs(c)),'',
+    Math.abs(tot)<0.005?'Alles ausgeglichen.':'Offen: '+eur(Math.abs(tot))+' '+dirText(tot));
+  return L.join('\n');
+}
+
+/* ---------- Formulare ---------- */
+var cur=null,dlg=$('#dlg'),frm=$('#frm');
+function fld(id,label,inner,hint){return '<div class="f"><label for="'+id+'">'+label+'</label>'+inner+(hint?'<div class="hint" id="'+id+'-h">'+hint+'</div>':'')+'</div>'}
+function seg(name,val,la,lb){return '<div class="seg"><label><input type="radio" name="'+name+'" id="'+name+'-a" value="A"'+(val!=='B'?' checked':'')+'>'+la+'</label><label><input type="radio" name="'+name+'" id="'+name+'-b" value="B"'+(val==='B'?' checked':'')+'>'+lb+'</label></div>'}
+function monSel(id,val,optional){var k=pym(val),h='<select id="'+id+'">'+(optional?'<option value="">läuft weiter</option>':'');
+  for(var m=0;m<12;m++)h+='<option value="'+(m+1)+'"'+(k!=null&&k%12===m?' selected':'')+'>'+MONL[m]+'</option>';return h+'</select>'}
+function katSel(v){return '<select id="f-kat">'+KATS.map(function(k){return '<option'+(k===(v||'Sonstiges')?' selected':'')+'>'+esc(k)+'</option>'}).join('')+'</select>'}
+function openForm(type,rec,pre){
+  cur={type:type,rec:rec||null,del:false};var e=rec||pre||{},h='',today=NOW.toISOString().slice(0,10),a=esc(nm('A')),b=esc(nm('B'));
+  if(type==='fix'||type==='re'){
+    var isFix=type==='fix';
+    h+='<h2>'+(rec?(isFix?'Fixkosten bearbeiten':'Rechnung bearbeiten'):(isFix?'Neue Fixkosten':'Neue Rechnung'))+'</h2>'+
+      fld('f-name','Bezeichnung','<input id="f-name" maxlength="80" value="'+esc(e.name)+'" placeholder="'+(isFix?'z. B. Internet':'z. B. Rauchfangkehrer')+'">')+
+      '<div class="f2">'+fld('f-betrag',isFix?'Betrag je Zahlung (€)':'Rechnungsbetrag (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(e.betrag!=null?String(e.betrag).replace('.',','):'')+'">')+
+      (isFix?fld('f-int','Rhythmus','<select id="f-int">'+Object.keys(INT).map(function(k){return '<option value="'+k+'"'+(e.intervall===k?' selected':'')+'>'+INT[k]+'</option>'}).join('')+'</select>')
+            :fld('f-datum','Datum','<input id="f-datum" type="date" value="'+esc(e.datum||today)+'">'))+'</div>'+
+      '<div class="f"><div class="lb">Wer hat bezahlt?</div>'+seg('f-zahler',e.zahler,a,b)+'</div>'+
+      '<div class="f"><div class="lb">Anteil der anderen Seite</div><div class="seg"><label><input type="radio" name="f-art" id="f-art-p" value="p"'+(e.anteilArt!=='betrag'?' checked':'')+'>in Prozent</label><label><input type="radio" name="f-art" id="f-art-e" value="e"'+(e.anteilArt==='betrag'?' checked':'')+'>als Betrag (€)</label></div><input id="f-anteil" inputmode="decimal" aria-label="Anteil der anderen Seite" value="'+esc(e.anteilArt==='betrag'?String(num(e.anteilBetrag)).replace('.',','):(e.anteil!=null?e.anteil:(isFix?50:100)))+'"><div class="hint" id="f-anteil-h"> </div></div>'+
+      fld('f-kat','Kategorie',katSel(e.kategorie));
+    if(isFix){var vk=pym(e.von),bk=pym(e.bis);
+      h+='<div class="f2">'+fld('f-von-m','Gilt ab',monSel('f-von-m',e.von||(NOW.getFullYear()+'-'+(NOW.getMonth()+1))))+fld('f-von-y','Jahr','<input id="f-von-y" inputmode="numeric" value="'+(vk!=null?Math.floor(vk/12):NOW.getFullYear())+'">')+'</div>'+
+         '<div class="f2">'+fld('f-bis-m','Endet mit',monSel('f-bis-m',e.bis,true))+fld('f-bis-y','Jahr','<input id="f-bis-y" inputmode="numeric" value="'+(bk!=null?Math.floor(bk/12):'')+'">')+'</div>'}
+    h+=fld('f-notiz','Notiz','<input id="f-notiz" maxlength="140" value="'+esc(e.notiz)+'">');
+  }else if(type==='za'){
+    h+='<h2>'+(rec?'Zahlung bearbeiten':'Neue Zahlung')+'</h2>'+
+      '<div class="f"><div class="lb">Wer hat gezahlt?</div>'+seg('f-zahler',e.von||'B',a+' an '+b,b+' an '+a)+'</div>'+
+      '<div class="f2">'+fld('f-betrag','Betrag (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(e.betrag!=null?String(e.betrag).replace('.',','):'')+'">')+
+      fld('f-datum','Datum','<input id="f-datum" type="date" value="'+esc(e.datum||today)+'">')+'</div>'+
+      fld('f-jahr','Gilt für Abrechnungsjahr','<input id="f-jahr" inputmode="numeric" value="'+esc(e.jahr||year)+'">','Eine Zahlung im Jänner kann so noch das Vorjahr ausgleichen.')+
+      fld('f-notiz','Notiz','<input id="f-notiz" maxlength="140" value="'+esc(e.notiz)+'">');
+  }else{
+    h+='<h2>Einstellungen</h2>'+fld('f-na','Name Seite 1','<input id="f-na" maxlength="30" value="'+a+'">')+fld('f-nb','Name Seite 2','<input id="f-nb" maxlength="30" value="'+b+'">')+
+      '<div class="f"><div class="lb">Sicherung</div><div><a class="btn sm" href="api/export" download style="text-decoration:none;display:inline-block">Sicherung herunterladen</a></div></div>'+
+      fld('f-imp','Sicherung einspielen','<input id="f-imp" type="file" accept=".json,application/json">','Ersetzt alle vorhandenen Einträge durch den Inhalt der Datei.')+'<div><button class="btn sm" type="button" id="f-impgo">Datei einspielen</button></div>';
+  }
+  h+='<div class="err" id="f-err" role="alert" hidden></div><div class="fbtn"><div>'+(rec?'<button class="btn" type="button" id="f-del">Löschen</button>':'')+'</div><div><button class="btn" type="button" id="f-cancel">Abbrechen</button><button class="btn pri" type="submit" id="f-ok">Speichern</button></div></div>';
+  frm.innerHTML=h;hintUpd();
+  if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+}
+function zahlerVal(){var b=$('#f-zahler-b');return b&&b.checked?'B':'A'}
+function hintUpd(){var h=$('#f-anteil-h');if(!h)return;var b=num($('#f-betrag').value),a=num($('#f-anteil').value),z=zahlerVal(),sh=r2($('#f-art-e').checked?Math.min(b,a):b*a/100);
+  h.textContent='Anteil '+nm(oth(z))+': '+eur(sh)+(cur.type==='fix'?' je Zahlung':'')+', Anteil '+nm(z)+': '+eur(r2(b-sh))}
+function fail(t){var e=$('#f-err');e.textContent=t;e.hidden=false}
+function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function pad(n){return(n<10?'0':'')+n}
+function collect(){
+  var t=cur.type,d={};
+  if(t==='set'){var na=$('#f-na').value.trim(),nb=$('#f-nb').value.trim();if(!na||!nb)return fail('Bitte beide Namen angeben.'),null;return{nameA:na,nameB:nb}}
+  d.betrag=r2(num($('#f-betrag').value));if(!(d.betrag>0))return fail('Bitte einen Betrag über 0 eingeben.'),null;
+  d.notiz=$('#f-notiz').value.trim();
+  if(t==='za'){d.von=zahlerVal();d.datum=$('#f-datum').value;d.jahr=Math.round(num($('#f-jahr').value));
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d.datum))return fail('Bitte ein Datum wählen.'),null;
+    if(d.jahr<2000||d.jahr>2100)return fail('Das Abrechnungsjahr sieht nicht richtig aus.'),null;return d}
+  d.name=$('#f-name').value.trim();if(!d.name)return fail('Bitte eine Bezeichnung eingeben.'),null;
+  d.zahler=zahlerVal();d.kategorie=$('#f-kat').value;var av=num($('#f-anteil').value);
+  if($('#f-art-e').checked){if(av<0||av>d.betrag)return fail('Der Anteil darf nicht höher sein als der Betrag.'),null;d.anteilArt='betrag';d.anteilBetrag=r2(av);d.anteil=r2(av/d.betrag*100)}
+  else{if(av<0||av>100)return fail('Der Anteil muss zwischen 0 und 100 % liegen.'),null;d.anteilArt='prozent';d.anteil=av}
+  if(t==='re'){d.datum=$('#f-datum').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d.datum))return fail('Bitte ein Datum wählen.'),null;return d}
+  d.intervall=$('#f-int').value;var vy=Math.round(num($('#f-von-y').value));
+  if(vy<2000||vy>2100)return fail('Bitte das Startjahr vierstellig angeben.'),null;
+  d.von=vy+'-'+pad(+$('#f-von-m').value);d.bis='';
+  var bm=$('#f-bis-m').value;if(bm){var by=Math.round(num($('#f-bis-y').value));if(by<2000||by>2100)return fail('Bitte auch das Endjahr angeben.'),null;
+    d.bis=by+'-'+pad(+bm);if(pym(d.bis)<pym(d.von))return fail('Das Ende liegt vor dem Beginn.'),null}
+  return d;
+}
+function writeErr(e){
+  if(e&&e.code==='invalid_argument'){readonly=true;fail('Speichern nicht möglich. Du hast vermutlich nur Leserechte.')}
+  else if(e&&e.code==='quota_exceeded')fail('Der Speicher ist voll. Lösch bitte alte Einträge.');
+  else fail('Speichern hat nicht geklappt. Bitte noch einmal versuchen.');
+}
+function localPut(k,id,d){var i=S[k].findIndex(function(x){return x.id===id});var o=Object.assign({id:id},d);if(i<0)S[k].push(o);else S[k][i]=o}
+frm.addEventListener('submit',function(ev){
+  ev.preventDefault();var d=collect();if(!d)return;var ok=$('#f-ok');ok.disabled=true;var p;
+  if(cur.type==='set'){if(db)p=db.doc('settings/main').set(d);else{S.settings=d;p=Promise.resolve()}}
+  else{var id=cur.rec?cur.rec.id:newId();if(db)p=db.doc(COL[cur.type]+'/'+id).set(d);else{localPut(cur.type,id,d);p=Promise.resolve()}}
+  p.then(function(){dlg.close();render()},function(e){ok.disabled=false;writeErr(e)});
+});
+frm.addEventListener('input',hintUpd);
+frm.addEventListener('change',function(ev){
+  if(ev.target.name!=='f-art')return;var b=num($('#f-betrag').value),f=$('#f-anteil'),v=num(f.value);
+  if(b>0)f.value=String(ev.target.value==='e'?r2(b*v/100):r2(v/b*100)).replace('.',',');hintUpd();
+});
+frm.addEventListener('click',function(ev){
+  var t=ev.target;if(t.id==='f-cancel'){dlg.close();return}
+  if(t.id==='f-impgo'){
+    var file=$('#f-imp').files[0];if(!file)return fail('Bitte zuerst eine Sicherungsdatei wählen.');
+    if(!cur.imp){cur.imp=true;t.textContent='Alle Einträge ersetzen?';return}
+    file.text().then(function(x){return db.importAll(JSON.parse(x))}).then(function(){dlg.close();render()},function(){cur.imp=false;t.textContent='Datei einspielen';fail('Die Datei konnte nicht eingespielt werden. Ist es eine Sicherung der Familienkasse?')});
+    return}
+  if(t.id!=='f-del')return;
+  if(!cur.del){cur.del=true;t.textContent='Wirklich löschen?';return}
+  var k=cur.type,id=cur.rec.id,p;
+  if(db)p=db.doc(COL[k]+'/'+id).delete();else{S[k]=S[k].filter(function(x){return x.id!==id});p=Promise.resolve()}
+  p.then(function(){dlg.close();render()},writeErr);
+});
+document.addEventListener('click',function(ev){
+  var t=ev.target.closest('[data-new],[data-edit]');if(!t)return;
+  if(t.dataset.new){openForm(t.dataset.new);return}
+  var k=t.dataset.edit,rec=S[k].filter(function(x){return x.id===t.dataset.id})[0];if(rec)openForm(k,rec);
+});
+$('#btn-settings').addEventListener('click',function(){openForm('set')});
+$('#btn-settle').addEventListener('click',function(){var tot=r2(sums(year).saldo+carry(year));openForm('za',null,{von:tot>0?'B':'A',betrag:Math.abs(tot),jahr:year,notiz:'Abrechnung '+year})});
+$('#btn-copy').addEventListener('click',function(){
+  var txt=abText(),btn=this,done=function(){btn.textContent='Kopiert';setTimeout(function(){btn.textContent='Als Text kopieren'},1800)};
+  var fb=function(){cur={type:'txt'};frm.innerHTML='<h2>Abrechnung '+year+'</h2><div class="f"><label for="f-txt">Text zum Markieren und Kopieren</label><textarea id="f-txt" rows="14" readonly></textarea></div><div class="fbtn"><div></div><div><button class="btn" type="button" id="f-cancel">Schließen</button></div></div>';$('#f-txt').value=txt;dlg.showModal()};
+  try{navigator.clipboard.writeText(txt).then(done,fb)}catch(e){fb()}
+});
+$('#btn-demo').addEventListener('click',function(){
+  var btn=this,jobs=[];btn.disabled=true;
+  ['fix','re','za'].forEach(function(k){S[k].forEach(function(x){if(x.beispiel)jobs.push([k,x.id])})});
+  var next=function(){var j=jobs.shift();if(!j){btn.disabled=false;render();return}
+    if(db)db.doc(COL[j[0]]+'/'+j[1]).delete().then(next,function(){btn.disabled=false;readonly=true;render()});
+    else{S[j[0]]=S[j[0]].filter(function(x){return x.id!==j[1]});next()}};
+  next();
+});
+$('#year').addEventListener('change',function(){year=+this.value;this.blur();render()});
+function route(){var h=location.hash.slice(1);view=['uebersicht','fixkosten','rechnungen','abrechnung'].indexOf(h)>=0?h:'uebersicht';render()}
+window.addEventListener('hashchange',route);
+var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){if(view==='uebersicht')render()},150)});
+
+/* ---------- Daten ---------- */
+route();
+var timer=setTimeout(function(){if(mode==='loading'){$('#status').textContent='Die gespeicherten Daten sind noch nicht erreichbar. Die Seite versucht es weiter.'}},10000);
+function makeDb(){
+  var data=null,rev=-1,subs=[];
+  function take(j){if(data&&j.rev===rev)return;rev=j.rev;data=j;subs.forEach(function(f){f()})}
+  function load(){return fetch('api/data',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(
+    function(j){clearTimeout(timer);var was=mode;mode='live';take(j);if(was!=='live')render()},
+    function(){clearTimeout(timer);if(mode!=='error'){mode='error';render()}})}
+  function req(m,path,body){
+    return fetch(path,{method:m,headers:{'Content-Type':'application/json'},body:body==null?undefined:JSON.stringify(body)}).then(
+      function(r){if(!r.ok)throw{code:r.status===400?'bad_file':'unavailable'};return r.json()},
+      function(){throw{code:'unavailable'}}).then(function(j){mode='live';take(j)})}
+  return{load:load,importAll:function(o){return req('POST','api/import',o)},
+    doc:function(p){var s=p.split('/');return{
+      set:function(d){return req('PUT','api/doc/'+p,d)},
+      delete:function(){return req('DELETE','api/doc/'+p)},
+      onSnapshot:function(n){subs.push(function(){var v=(data[s[0]]||{})[s[1]];n({exists:!!v,data:function(){return v},metadata:{fromCache:false}})})}}},
+    collection:function(c){return{onSnapshot:function(n){subs.push(function(){var o=data[c]||{};
+      n({docs:Object.keys(o).map(function(id){return{id:id,data:function(){return o[id]}}}),metadata:{fromCache:false}})})}}}};
+}
+db=makeDb();
+db.doc('settings/main').onSnapshot(function(s){if(s.exists){var v=s.data()||{};S.settings={nameA:String(v.nameA||'Alex'),nameB:String(v.nameB||'Eltern')}}render()});
+Object.keys(COL).forEach(function(k){
+  db.collection(COL[k]).onSnapshot(function(s){S[k]=s.docs.map(function(x){return Object.assign({},x.data(),{id:x.id})});render()});
+});
+db.load();
+setInterval(function(){if(!document.hidden&&!dlg.open)db.load()},15000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&!dlg.open)db.load()});
+})();
+</script>
+</body>
+</html>

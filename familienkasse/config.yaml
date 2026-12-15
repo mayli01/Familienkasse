@@ -1,0 +1,16 @@
+name: Familienkasse
+version: "1.0.0"
+slug: familienkasse
+description: Fixkosten und Rechnungen in der Familie teilen und jährlich abrechnen
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:cash-multiple
+panel_title: Familienkasse
+panel_admin: false
+url: https://github.com/mayli01/Familienkasse
