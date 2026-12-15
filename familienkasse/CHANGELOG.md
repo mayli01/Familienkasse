@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.2.0
+
+- Preisänderungen bei Fixkosten: „Preis ändern" mit Datum, frühere Monate behalten den alten Preis
+- Erinnerung an die jährliche Preisanpassung (Monat frei wählbar)
+- Einfachere Eingabe: ein Knopf „Neuer Eintrag", Teilung per „Halbe-Halbe", „zahlt alles" oder eigener Anteil
+- Abrechnung als PDF zum Ausdrucken
+
 ## 1.1.1
 
 - Sensoren werden jetzt tatsächlich gemeldet (Startvorgang korrigiert)

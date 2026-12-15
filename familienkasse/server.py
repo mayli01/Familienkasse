@@ -114,22 +114,34 @@ def share_of(x):
     return r2(b * num(x.get("anteil")) / 100)
 
 
-def items(state, y):
+def price_at(f, k):
+    """Preis, der im Monat k gilt: letzter Eintrag aus preise mit ab <= k, sonst der Startpreis."""
+    best, bk = f, None
+    for pr in f.get("preise") or []:
+        if not isinstance(pr, dict):
+            continue
+        a = pym(pr.get("ab"))
+        if a is not None and a <= k and (bk is None or a >= bk):
+            best, bk = pr, a
+    return best
+
+
+def posten(state, y):
     out = []
-    for f in state["fixkosten"].values():
+    for fid, f in state["fixkosten"].items():
         st = pym(f.get("von"))
         if st is None:
             continue
         en = pym(f.get("bis")) if f.get("bis") else None
         step = STEP.get(f.get("intervall"), 1)
-        share = share_of(f)
         payer = "B" if f.get("zahler") == "B" else "A"
         for m in range(12):
             k = y * 12 + m
             if k < st or (en is not None and k > en) or (k - st) % step:
                 continue
-            out.append((payer, m, share))
-    for r in state["rechnungen"].values():
+            out.append({"payer": payer, "typ": "fix", "id": fid, "name": str(f.get("name") or ""),
+                        "m": m, "share": share_of(price_at(f, k)), "datum": ""})
+    for rid, r in state["rechnungen"].items():
         d = str(r.get("datum") or "")
         if d[:4] != str(y):
             continue
@@ -137,8 +149,13 @@ def items(state, y):
             m = min(11, max(0, int(d[5:7]) - 1))
         except ValueError:
             m = 0
-        out.append(("B" if r.get("zahler") == "B" else "A", m, share_of(r)))
+        out.append({"payer": "B" if r.get("zahler") == "B" else "A", "typ": "re", "id": rid,
+                    "name": str(r.get("name") or ""), "m": m, "share": share_of(r), "datum": d})
     return out
+
+
+def items(state, y):
+    return [(x["payer"], x["m"], x["share"]) for x in posten(state, y)]
 
 
 def sums(state, y, up_to=11):
@@ -197,6 +214,183 @@ def summary(state, t=None):
     return {"y": y, "monat": MON[m], "na": na, "nb": nb, "carry": c, "jahr": jahr,
             "jetzt": jetzt, "ende": ende, "r_jetzt": richtung(jetzt), "r_ende": richtung(ende),
             "r_carry": richtung(c)}
+
+
+
+# ---------- Abrechnung als PDF (ohne Zusatzpakete) ----------
+def eur(v):
+    whole, dec = ("%.2f" % abs(v)).split(".")
+    groups = []
+    while len(whole) > 3:
+        groups.insert(0, whole[-3:])
+        whole = whole[:-3]
+    groups.insert(0, whole)
+    return ("- " if v < -0.004 else "") + "€ " + ".".join(groups) + "," + dec
+
+
+def fdate(d):
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", str(d or ""))
+    return "%s.%s.%s" % (m.group(3), m.group(2), m.group(1)) if m else str(d or "")
+
+
+def num_width(txt, size):
+    w = 0
+    for ch in txt:
+        w += 556 if ch in "0123456789€" else 333 if ch == "-" else 278
+    return w * size / 1000.0
+
+
+class Pdf:
+    def __init__(self):
+        self.pages = []
+        self.new_page()
+
+    def new_page(self):
+        self.ops = []
+        self.pages.append(self.ops)
+        self.y = 790.0
+
+    def need(self, h):
+        if self.y - h < 70:
+            self.new_page()
+
+    def text(self, x, t, size=10, bold=False, right=False, gray=False):
+        if right:
+            x -= num_width(t, size)
+        raw = t.encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+        self.ops.append(b"BT /F%d %d Tf %s %.2f %.2f Td (%s) Tj ET" % (
+            2 if bold else 1, size, b"0.45 g" if gray else b"0 g", x, self.y, raw))
+
+    def line(self, x1, x2, w=0.5, dy=0.0):
+        self.ops.append(b"%.2f w %.2f %.2f m %.2f %.2f l S" % (w, x1, self.y + dy, x2, self.y + dy))
+
+    def render(self):
+        n = len(self.pages)
+        kids = " ".join("%d 0 R" % (5 + 2 * i) for i in range(n))
+        objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+                ("<< /Type /Pages /Kids [%s] /Count %d >>" % (kids, n)).encode(),
+                b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+                b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"]
+        for i, ops in enumerate(self.pages):
+            stream = b"\n".join(ops)
+            objs.append(("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font "
+                         "<< /F1 3 0 R /F2 4 0 R >> >> /Contents %d 0 R >>" % (6 + 2 * i)).encode())
+            objs.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
+        out = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
+        offs = []
+        for i, o in enumerate(objs):
+            offs.append(len(out))
+            out += b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n"
+        xref = len(out)
+        out += b"xref\n0 %d\n" % (len(objs) + 1) + b"0000000000 65535 f \n"
+        for o in offs:
+            out += b"%010d 00000 n \n" % o
+        out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n" % (len(objs) + 1, xref) + b"%%EOF\n"
+        return out
+
+
+def clip(t, n):
+    t = " ".join(str(t).split())
+    return t if len(t) <= n else t[:n - 1] + "…"
+
+
+def abrechnung_pdf(state, y):
+    now = time.localtime()
+    names = state["settings"].get("main", {})
+    na, nb = str(names.get("nameA") or "Alex"), str(names.get("nameB") or "Eltern")
+    post = posten(state, y)
+    s = sums(state, y)
+    c = carry(state, y, now.tm_year)
+    tot = r2(s["saldo"] + c)
+    L, M, R = 50.0, 300.0, 545.0
+    pdf = Pdf()
+    pdf.text(L, "Abrechnung %d" % y, 22, bold=True)
+    pdf.y -= 18
+    pdf.text(L, "%s und %s  ·  erstellt am %s" % (na, nb, time.strftime("%d.%m.%Y", now)), 10, gray=True)
+    pdf.y -= 34
+
+    def head(title, cols):
+        pdf.need(80)
+        pdf.text(L, title, 13, bold=True)
+        pdf.y -= 18
+        pdf.text(L, cols[0], 9, gray=True)
+        pdf.text(M, cols[1], 9, gray=True)
+        pdf.text(R, cols[2], 9, gray=True, right=True)
+        pdf.line(L, R, dy=-5)
+        pdf.y -= 19
+
+    def row(a, b, amount, bold=False):
+        pdf.need(18)
+        pdf.text(L, clip(a, 46), 10, bold=bold)
+        if b:
+            pdf.text(M, clip(b, 34), 10, gray=True)
+        pdf.text(R, amount, 10, bold=bold, right=True)
+        pdf.y -= 16
+
+    def section(title, payer):
+        head(title, ("Posten", "Berechnung", "Betrag"))
+        groups, order = {}, []
+        for x in post:
+            if x["payer"] != payer:
+                continue
+            key = (x["typ"], x["id"], x["share"])
+            if key not in groups:
+                groups[key] = {"name": x["name"], "typ": x["typ"], "n": 0, "sum": 0.0,
+                               "share": x["share"], "datum": x["datum"]}
+                order.append(key)
+            groups[key]["n"] += 1
+            groups[key]["sum"] += x["share"]
+        total = 0.0
+        for key in order:
+            g = groups[key]
+            total += g["sum"]
+            calc = ("%d × %s" % (g["n"], eur(g["share"]))) if g["typ"] == "fix" else "Rechnung vom " + fdate(g["datum"])
+            row(g["name"], calc, eur(r2(g["sum"])))
+        if not order:
+            pdf.text(L, "Keine Einträge", 10, gray=True)
+            pdf.y -= 16
+        pdf.line(L, R, dy=9)
+        pdf.y -= 3
+        row("Summe", "", eur(r2(total)), bold=True)
+        pdf.y -= 18
+
+    section("Anteil %s (bezahlt von %s)" % (nb, na), "A")
+    section("Anteil %s (bezahlt von %s)" % (na, nb), "B")
+
+    head("Zahlungen zum Ausgleich", ("Datum", "Wer an wen", "Betrag"))
+    zs = sorted((z for z in state["zahlungen"].values() if int(num(z.get("jahr"))) == y),
+                key=lambda z: str(z.get("datum") or ""))
+    for z in zs:
+        wer = ("%s an %s" % (na, nb)) if z.get("von") == "A" else ("%s an %s" % (nb, na))
+        if z.get("notiz"):
+            wer += " (%s)" % z.get("notiz")
+        row(fdate(z.get("datum")), wer, eur(num(z.get("betrag"))))
+    if not zs:
+        pdf.text(L, "Für %d wurde noch nichts bezahlt" % y, 10, gray=True)
+        pdf.y -= 16
+    pdf.y -= 18
+
+    pdf.need(170)
+    pdf.text(L, "Ergebnis", 13, bold=True)
+    pdf.y -= 20
+    row("Anteil %s" % nb, "", eur(s["a"]))
+    row("Anteil %s" % na, "", eur(-s["b"]))
+    row("Zahlungen von %s" % nb, "", eur(-s["pb"]))
+    row("Zahlungen von %s" % na, "", eur(s["pa"]))
+    row("Übertrag aus Vorjahren", "", eur(c))
+    pdf.line(L, R, w=1.2, dy=9)
+    pdf.y -= 8
+    if abs(tot) < 0.005:
+        label = "Alles ausgeglichen"
+    else:
+        label = "Offen von %s an %s" % ((nb, na) if tot > 0 else (na, nb))
+    pdf.text(L, label, 14, bold=True)
+    pdf.text(R, eur(abs(tot)), 14, bold=True, right=True)
+    pdf.y -= 60
+    pdf.need(40)
+    pdf.text(L, "Bezahlt am: ______________________", 10)
+    pdf.text(M, "Unterschrift: ______________________", 10)
+    return pdf.render()
 
 
 # ---------- Sensoren an Home Assistant melden ----------
@@ -269,7 +463,7 @@ def push_loop():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Familienkasse/1.1"
+    server_version = "Familienkasse/1.2"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -331,6 +525,14 @@ class Handler(BaseHTTPRequestHandler):
         elif parts == ["api", "data"]:
             with lock:
                 self.reply(200, STATE)
+        elif parts == ["api", "abrechnung.pdf"]:
+            q = self.path.split("?", 1)[1] if "?" in self.path else ""
+            m = re.search(r"(?:^|&)jahr=(\d{4})(?:&|$)", q)
+            y = int(m.group(1)) if m else time.localtime().tm_year
+            with lock:
+                data = abrechnung_pdf(STATE, y)
+            self.reply(200, data, "application/pdf",
+                       {"Content-Disposition": 'attachment; filename="Abrechnung-%d.pdf"' % y})
         elif parts == ["api", "export"]:
             name = "familienkasse-%s.json" % time.strftime("%Y-%m-%d")
             with lock:
