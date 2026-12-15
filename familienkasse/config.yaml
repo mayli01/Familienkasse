@@ -1,5 +1,5 @@
 name: Familienkasse
-version: "1.0.0"
+version: "1.1.0"
 slug: familienkasse
 description: Fixkosten und Rechnungen in der Familie teilen und jährlich abrechnen
 arch:
@@ -8,6 +8,7 @@ arch:
 init: false
 startup: application
 boot: auto
+homeassistant_api: true
 ingress: true
 ingress_port: 8099
 panel_icon: mdi:cash-multiple

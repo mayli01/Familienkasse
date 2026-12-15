@@ -80,8 +80,193 @@ def save():
     os.replace(tmp, FILE)
 
 
+
+# ---------- Rechnen (gleiche Logik wie in der Oberflaeche) ----------
+STEP = {"monatlich": 1, "quartal": 3, "jahr": 12}
+MON = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+       "September", "Oktober", "November", "Dezember"]
+
+
+def num(v):
+    if isinstance(v, bool):
+        return 0.0
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        return float(str(v or "").replace(" ", "").replace(",", "."))
+    except ValueError:
+        return 0.0
+
+
+def r2(x):
+    return round(x * 100) / 100
+
+
+def pym(s):
+    m = re.match(r"^(\d{4})-(\d{1,2})", str(s or ""))
+    return int(m.group(1)) * 12 + int(m.group(2)) - 1 if m else None
+
+
+def share_of(x):
+    b = num(x.get("betrag"))
+    if x.get("anteilArt") == "betrag":
+        return r2(min(b, max(0.0, num(x.get("anteilBetrag")))))
+    return r2(b * num(x.get("anteil")) / 100)
+
+
+def items(state, y):
+    out = []
+    for f in state["fixkosten"].values():
+        st = pym(f.get("von"))
+        if st is None:
+            continue
+        en = pym(f.get("bis")) if f.get("bis") else None
+        step = STEP.get(f.get("intervall"), 1)
+        share = share_of(f)
+        payer = "B" if f.get("zahler") == "B" else "A"
+        for m in range(12):
+            k = y * 12 + m
+            if k < st or (en is not None and k > en) or (k - st) % step:
+                continue
+            out.append((payer, m, share))
+    for r in state["rechnungen"].values():
+        d = str(r.get("datum") or "")
+        if d[:4] != str(y):
+            continue
+        try:
+            m = min(11, max(0, int(d[5:7]) - 1))
+        except ValueError:
+            m = 0
+        out.append(("B" if r.get("zahler") == "B" else "A", m, share_of(r)))
+    return out
+
+
+def sums(state, y, up_to=11):
+    a = b = pa = pb = 0.0
+    for payer, m, share in items(state, y):
+        if m <= up_to:
+            if payer == "A":
+                a += share
+            else:
+                b += share
+    for z in state["zahlungen"].values():
+        if int(num(z.get("jahr"))) == y:
+            if z.get("von") == "A":
+                pa += num(z.get("betrag"))
+            else:
+                pb += num(z.get("betrag"))
+    return {"a": r2(a), "b": r2(b), "pa": r2(pa), "pb": r2(pb), "saldo": r2(a - b - pb + pa)}
+
+
+def min_year(state, now_y):
+    y = now_y
+    for f in state["fixkosten"].values():
+        k = pym(f.get("von"))
+        if k is not None:
+            y = min(y, k // 12)
+    for r in state["rechnungen"].values():
+        v = int(num(str(r.get("datum") or "")[:4]))
+        if v > 1990:
+            y = min(y, v)
+    for z in state["zahlungen"].values():
+        v = int(num(z.get("jahr")))
+        if v > 1990:
+            y = min(y, v)
+    return max(y, now_y - 30)
+
+
+def carry(state, y, now_y):
+    return r2(sum(sums(state, v)["saldo"] for v in range(min_year(state, now_y), y)))
+
+
+def summary(state, t=None):
+    t = t or time.localtime()
+    y, m = t.tm_year, t.tm_mon - 1
+    names = state["settings"].get("main", {})
+    na, nb = str(names.get("nameA") or "Alex"), str(names.get("nameB") or "Eltern")
+    c = carry(state, y, y)
+    jahr = sums(state, y)
+    jetzt = r2(sums(state, y, m)["saldo"] + c)
+    ende = r2(jahr["saldo"] + c)
+
+    def richtung(v):
+        if abs(v) < 0.005:
+            return "ausgeglichen"
+        return ("von %s an %s" % (nb, na)) if v > 0 else ("von %s an %s" % (na, nb))
+
+    return {"y": y, "monat": MON[m], "na": na, "nb": nb, "carry": c, "jahr": jahr,
+            "jetzt": jetzt, "ende": ende, "r_jetzt": richtung(jetzt), "r_ende": richtung(ende),
+            "r_carry": richtung(c)}
+
+
+# ---------- Sensoren an Home Assistant melden ----------
+TOKEN = os.environ.get("SUPERVISOR_TOKEN")
+CORE = os.environ.get("FK_CORE", "http://supervisor/core/api/states/")
+push_lock = threading.Lock()
+last_pushed = {}
+
+
+def build_sensors(s):
+    eur = {"unit_of_measurement": "EUR", "device_class": "monetary"}
+    j = s["jahr"]
+    return {
+        "sensor.familienkasse_offener_betrag": (s["jetzt"], dict(
+            eur, icon="mdi:scale-balance", friendly_name="Familienkasse offener Betrag",
+            richtung=s["r_jetzt"], betrag=abs(s["jetzt"]), stand="Ende %s %d" % (s["monat"], s["y"]),
+            bis_jahresende=s["ende"], betrag_jahresende=abs(s["ende"]),
+            richtung_jahresende=s["r_ende"],
+            hinweis="Positiv: %s schuldet %s. Negativ: umgekehrt." % (s["nb"], s["na"]))),
+        "sensor.familienkasse_anteile_an_a": (j["a"], dict(
+            eur, icon="mdi:arrow-left-bold-circle-outline",
+            friendly_name="Familienkasse Anteil %s %d" % (s["nb"], s["y"]),
+            beschreibung="Anteile an Kosten, die %s bezahlt hat" % s["na"])),
+        "sensor.familienkasse_anteile_an_b": (j["b"], dict(
+            eur, icon="mdi:arrow-right-bold-circle-outline",
+            friendly_name="Familienkasse Anteil %s %d" % (s["na"], s["y"]),
+            beschreibung="Anteile an Kosten, die %s bezahlt hat" % s["nb"])),
+        "sensor.familienkasse_zahlungen": (r2(j["pa"] + j["pb"]), dict(
+            eur, icon="mdi:hand-coin-outline",
+            friendly_name="Familienkasse Zahlungen %d" % s["y"], von_a=j["pa"], von_b=j["pb"])),
+        "sensor.familienkasse_uebertrag": (s["carry"], dict(
+            eur, icon="mdi:history", friendly_name="Familienkasse Übertrag Vorjahre",
+            richtung=s["r_carry"], betrag=abs(s["carry"]))),
+    }
+
+
+def push_sensors(force=False):
+    if not TOKEN:
+        return
+    import urllib.request
+    with lock:
+        sensors = build_sensors(summary(STATE))
+    with push_lock:
+        for eid, (val, attrs) in sensors.items():
+            body = json.dumps({"state": "%.2f" % val, "attributes": attrs}).encode("utf-8")
+            if not force and last_pushed.get(eid) == body:
+                continue
+            req = urllib.request.Request(CORE + eid, data=body, method="POST", headers={
+                "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"})
+            try:
+                urllib.request.urlopen(req, timeout=10).read()
+                last_pushed[eid] = body
+            except Exception as err:  # Home Assistant startet evtl. gerade
+                print("Sensor %s nicht gemeldet: %s" % (eid, err), flush=True)
+                return
+
+
+def push_later():
+    threading.Thread(target=push_sensors, daemon=True).start()
+
+
+def push_loop():
+    # Home Assistant vergisst gemeldete Werte bei einem Neustart, daher regelmaessig erneut melden.
+    while True:
+        push_sensors(force=True)
+        time.sleep(300)
+
+
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Familienkasse/1.0"
+    server_version = "Familienkasse/1.1"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -170,6 +355,7 @@ class Handler(BaseHTTPRequestHandler):
             STATE[col][key] = doc
             save()
             self.reply(200, STATE)
+        push_later()
 
     def do_DELETE(self):
         if not self.allowed():
@@ -182,6 +368,7 @@ class Handler(BaseHTTPRequestHandler):
             if STATE[col].pop(key, None) is not None:
                 save()
             self.reply(200, STATE)
+        push_later()
 
     def do_POST(self):
         global STATE
@@ -203,10 +390,12 @@ class Handler(BaseHTTPRequestHandler):
             STATE = new
             save()
             self.reply(200, STATE)
+        push_later()
 
 
 if __name__ == "__main__":
     os.makedirs(DATA_DIR, exist_ok=True)
     STATE = load()
     print("Familienkasse laeuft auf Port %d, Daten in %s" % (PORT, FILE), flush=True)
+    threading.Thread(target=push_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
