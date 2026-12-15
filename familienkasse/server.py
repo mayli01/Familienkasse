@@ -235,6 +235,9 @@ def build_sensors(s):
 
 def push_sensors(force=False):
     if not TOKEN:
+        if not last_pushed.get("_warned"):
+            last_pushed["_warned"] = True
+            print("Kein SUPERVISOR_TOKEN, Sensoren werden nicht gemeldet", flush=True)
         return
     import urllib.request
     with lock:
@@ -397,5 +400,6 @@ if __name__ == "__main__":
     os.makedirs(DATA_DIR, exist_ok=True)
     STATE = load()
     print("Familienkasse laeuft auf Port %d, Daten in %s" % (PORT, FILE), flush=True)
+    print("Sensoren: %s, Zeitzone: %s" % ("an" if TOKEN else "aus", time.strftime("%Z")), flush=True)
     threading.Thread(target=push_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

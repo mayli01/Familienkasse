@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.1.1
+
+- Sensoren werden jetzt tatsächlich gemeldet (Startvorgang korrigiert)
+
 ## 1.1.0
 
 - Meldet offenen Betrag, Jahresanteile, Zahlungen und Übertrag als Sensoren an Home Assistant
