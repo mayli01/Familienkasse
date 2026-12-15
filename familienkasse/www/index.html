@@ -37,7 +37,7 @@ header h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
 header .sub{font-size:13px}
 .hctl{display:flex;gap:8px;align-items:center}
 .hctl select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;font-weight:600}
-nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:14px}
+nav{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--line);margin-bottom:14px}
 nav a{padding:9px 12px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
 nav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
 .note{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border:1px dashed var(--line);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:14px}
@@ -57,6 +57,7 @@ nav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
   <a href="#uebersicht">Übersicht</a>
   <a href="#fixkosten">Fixkosten</a>
   <a href="#rechnungen">Rechnungen</a>
+  <a href="#zahlungen">Zahlungen</a>
   <a href="#abrechnung">Abrechnung</a>
 </nav>
 <div class="note" id="status">Daten werden geladen …</div>
@@ -150,6 +151,10 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div class="bar"><div><h2>Fixkosten</h2><div class="muted" style="font-size:13px">Laufende Kosten mit Anteil. Bei einer Preisänderung den alten Eintrag beenden und einen neuen anlegen.</div></div><button class="btn pri" type="button" data-new="fix">+ Fixkosten</button></div>
   <div class="list" id="list-fix"></div>
 </section>
+<section id="v-zahlungen" hidden>
+  <div class="bar"><div><h2 id="h-za">Zahlungen</h2><div class="muted" style="font-size:13px">Geld, das übergeben oder überwiesen wurde, um Offenes auszugleichen. Zum Ändern oder Löschen auf „Bearbeiten“ tippen.</div></div><button class="btn pri" type="button" data-new="za">+ Zahlung</button></div>
+  <div class="list" id="list-za"></div>
+</section>
 <section id="v-rechnungen" hidden>
   <div class="bar"><div><h2 id="h-re">Rechnungen</h2><div class="muted" style="font-size:13px">Einmalige Rechnungen, die eine Seite bezahlt hat und die andere ganz oder teilweise übernimmt.</div></div><button class="btn pri" type="button" data-new="re">+ Rechnung</button></div>
   <div class="list" id="list-re"></div>
@@ -168,7 +173,7 @@ h3.sec{font-size:16px;margin:0 0 6px}
   <div class="list">
     <div class="card"><h3 class="sec" id="h-ab-a"></h3><div class="scroll" id="ab-a"></div></div>
     <div class="card"><h3 class="sec" id="h-ab-b"></h3><div class="scroll" id="ab-b"></div></div>
-    <div class="card"><div class="bar" style="margin-bottom:4px"><h3 class="sec">Zahlungen zum Ausgleich</h3><button class="btn sm" type="button" data-new="za">+ Zahlung</button></div><div class="scroll" id="ab-z"></div></div>
+    <div class="card"><div class="bar" style="margin-bottom:4px"><h3 class="sec">Zahlungen zum Ausgleich</h3><button class="btn sm" type="button" data-new="za">+ Zahlung</button></div><div class="list" id="ab-z"></div></div>
     <div class="card"><h3 class="sec">Ergebnis</h3><div class="final" id="ab-final"></div></div>
   </div>
 </section>
@@ -231,6 +236,7 @@ var shareOf=function(x){var b=num(x.betrag);return x.anteilArt==='betrag'?r2(Mat
 var priceAt=function(f,k){var best=f,bk=-Infinity;(f.preise||[]).forEach(function(p){var a=pym(p.ab);if(a!=null&&a<=k&&a>=bk){best=p;bk=a}});return best};
 var NOWK=function(){return NOW.getFullYear()*12+NOW.getMonth()};
 var curPrice=function(f){var st=pym(f.von),en=f.bis?pym(f.bis):Infinity,k=NOWK();if(st!=null&&k<st)k=st;if(k>en)k=en;return priceAt(f,k)};
+var vonTxt=function(x){return x.nurAnteil?'':' von '+eur(num(x.betrag))};
 var shareTxt=function(x){return x.anteilArt==='betrag'?eur(shareOf(x)):num(x.anteil)+' %'};
 var pym=function(s){var m=/^(\d{4})-(\d{1,2})/.exec(String(s||''));return m?(+m[1])*12+(+m[2])-1:null};
 var fdate=function(s){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?m[3]+'.'+m[2]+'.'+m[1]:esc(s)};
@@ -284,11 +290,11 @@ function render(){
   else st.hidden=true;
   var hasDemo=S.fix.concat(S.re,S.za).some(function(x){return x.beispiel});
   $('#demo').hidden=!hasDemo;
-  ['uebersicht','fixkosten','rechnungen','abrechnung'].forEach(function(v){
+  ['uebersicht','fixkosten','rechnungen','zahlungen','abrechnung'].forEach(function(v){
     $('#v-'+v).hidden=v!==view;
     var a=document.querySelector('nav a[href="#'+v+'"]');if(v===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
-  if(view==='uebersicht')rOverview();else if(view==='fixkosten')rFix();else if(view==='rechnungen')rRe();else rAb();
+  if(view==='uebersicht')rOverview();else if(view==='fixkosten')rFix();else if(view==='rechnungen')rRe();else if(view==='zahlungen')rZa();else rAb();
 }
 function legend(){return '<span><i class="sw a"></i>'+'Bezahlt von '+esc(nm('A'))+', Anteil '+esc(nm('B'))+'</span><span><i class="sw b"></i>'+'Bezahlt von '+esc(nm('B'))+', Anteil '+esc(nm('A'))+'</span>'}
 
@@ -318,7 +324,7 @@ function rOverview(){
   $('#tiles').innerHTML=
     tile('<i class="sw a"></i>'+esc(nm('B'))+' an '+esc(nm('A')),eur(s.a),'Anteile '+year+' an Kosten, die '+esc(nm('A'))+' bezahlt hat')+
     tile('<i class="sw b"></i>'+esc(nm('A'))+' an '+esc(nm('B')),eur(s.b),'Anteile '+year+' an Kosten, die '+esc(nm('B'))+' bezahlt hat')+
-    tile('Zahlungen für '+year,eur(s.pa+s.pb),s.n?s.n+(s.n===1?' Zahlung':' Zahlungen')+' erfasst':'Noch nichts ausgeglichen')+
+    tile('Zahlungen für '+year,eur(s.pa+s.pb),s.n?'<a href="#zahlungen" style="color:var(--accent)">'+s.n+(s.n===1?' Zahlung':' Zahlungen')+' ansehen oder ändern</a>':'Noch nichts ausgeglichen')+
     tile('Übertrag aus Vorjahren',eur(Math.abs(c)),Math.abs(c)<0.005?'Vorjahre sind ausgeglichen':esc(dirText(c)));
   $('#leg1').innerHTML=$('#leg2').innerHTML=legend();
   var it=items(year),A=[],B=[],m;for(m=0;m<12;m++){A[m]=0;B[m]=0}
@@ -386,15 +392,25 @@ function rFix(){
   $('#list-fix').innerHTML=L.length?L.map(function(f){
     var pr=curPrice(f),b=num(pr.betrag),sh=shareOf(pr),z=f.zahler==='B'?'B':'A';
     var ps=(f.preise||[]).slice().sort(function(a,b){return pym(a.ab)-pym(b.ab)});
-    var hist=ps.length?'<div class="d">Verlauf: ab '+fym(f.von)+' '+eur(shareOf(f))+' von '+eur(num(f.betrag))+ps.map(function(p){return ' · ab '+fym(p.ab)+' '+eur(shareOf(p))+' von '+eur(num(p.betrag))}).join('')+'</div>':'';
+    var hist=ps.length?'<div class="d">Verlauf: ab '+fym(f.von)+' '+eur(shareOf(f))+vonTxt(f)+ps.map(function(p){return ' · ab '+fym(p.ab)+' '+eur(shareOf(p))+vonTxt(p)}).join('')+'</div>':'';
     var spaet=ps.filter(function(p){return f.bis&&pym(p.ab)>pym(f.bis)});
     if(spaet.length)hist+='<div class="d" style="color:var(--ink)"><b>Achtung:</b> Der Eintrag endet mit '+fym(f.bis)+', der Preis ab '+fym(spaet[0].ab)+' wird deshalb nicht verrechnet. Unter „Bearbeiten“ bei „Endet mit“ auf „läuft weiter“ stellen.</div>';
     return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(f.name)+'<span class="chip'+(f._s===0?' on':'')+'">'+['aktiv','geplant','beendet'][f._s]+'</span>'+(faellig(f)?'<span class="chip">Preis prüfen</span>':'')+(f.beispiel?'<span class="chip">Beispiel</span>':'')+'</div>'+
       '<div class="d">bezahlt von '+esc(nm(z))+' · Anteil '+esc(nm(oth(z)))+': '+shareTxt(pr)+'</div>'+
       '<div class="d">'+fym(f.von)+' bis '+(f.bis?fym(f.bis):'laufend')+(f.notiz?' · '+esc(f.notiz):'')+'</div>'+hist+'</div>'+
-      '<div class="amt"><b>'+eur(sh)+'</b><span>von '+eur(b)+' '+(INT[f.intervall]||'monatlich')+'</span></div>'+
+      '<div class="amt"><b>'+eur(sh)+'</b><span>'+(pr.nurAnteil?'':'von '+eur(b)+' ')+(INT[f.intervall]||'monatlich')+'</span></div>'+
       '<div class="acts"><button class="btn sm" type="button" data-preis="'+esc(f.id)+'">Preis ändern</button><button class="btn sm" type="button" data-edit="fix" data-id="'+esc(f.id)+'">Bearbeiten</button></div></div>'}).join(''):emptyBox('Noch keine Fixkosten. Trag zum Beispiel Internet oder eine Versicherung ein.');
 }
+function zList(leerKarte){
+  var Z=S.za.filter(function(z){return +z.jahr===year}).sort(function(a,b){return String(a.datum).localeCompare(String(b.datum))});
+  if(!Z.length){var t='Für '+year+' ist noch keine Zahlung eingetragen.';return leerKarte?emptyBox(t):'<div class="muted">'+t+'</div>'}
+  return Z.map(function(z){var v=z.von==='A'?'A':'B';
+    return '<div class="card row p'+oth(v).toLowerCase()+'"><div class="main"><div class="t">'+esc(nm(v))+' an '+esc(nm(oth(v)))+'</div>'+
+      '<div class="d">'+fdate(z.datum)+' · zählt für '+esc(z.jahr)+(z.notiz?' · '+esc(z.notiz):'')+'</div></div>'+
+      '<div class="amt"><b>'+eur(num(z.betrag))+'</b></div>'+
+      '<button class="btn sm" type="button" data-edit="za" data-id="'+esc(z.id)+'">Bearbeiten</button></div>'}).join('');
+}
+function rZa(){$('#h-za').textContent='Zahlungen '+year;$('#list-za').innerHTML=zList(true)}
 function rRe(){
   $('#h-re').textContent='Rechnungen '+year;
   var L=S.re.filter(function(r){return +String(r.datum||'').slice(0,4)===year}).sort(function(a,b){return String(b.datum).localeCompare(String(a.datum))});
@@ -402,7 +418,7 @@ function rRe(){
     var b=num(r.betrag),sh=shareOf(r),z=r.zahler==='B'?'B':'A';
     return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(r.name)+(r.beispiel?'<span class="chip">Beispiel</span>':'')+'</div>'+
       '<div class="d">'+fdate(r.datum)+' · '+esc(r.kategorie||'Sonstiges')+' · bezahlt von '+esc(nm(z))+' · Anteil '+esc(nm(oth(z)))+': '+shareTxt(r)+(r.notiz?' · '+esc(r.notiz):'')+'</div></div>'+
-      '<div class="amt"><b>'+eur(sh)+'</b><span>von '+eur(b)+'</span></div>'+
+      '<div class="amt"><b>'+eur(sh)+'</b>'+(r.nurAnteil?'':'<span>von '+eur(b)+'</span>')+'</div>'+
       '<button class="btn sm" type="button" data-edit="re" data-id="'+esc(r.id)+'">Bearbeiten</button></div>'}).join(''):emptyBox('Für '+year+' sind keine Rechnungen eingetragen.');
 }
 function grouped(z){
@@ -423,8 +439,7 @@ function rAb(){
   $('#h-ab-b').innerHTML='<i class="sw b"></i>Anteil '+esc(nm('A'))+' (bezahlt von '+esc(nm('B'))+')';
   $('#ab-a').innerHTML=abTable('A');$('#ab-b').innerHTML=abTable('B');
   var Z=S.za.filter(function(z){return +z.jahr===year}).sort(function(a,b){return String(a.datum).localeCompare(String(b.datum))});
-  $('#ab-z').innerHTML=Z.length?'<table><thead><tr><th>Datum</th><th>Richtung</th><th class="n">Betrag</th><th></th></tr></thead><tbody>'+Z.map(function(z){var v=z.von==='A'?'A':'B';
-    return '<tr><td>'+fdate(z.datum)+'</td><td>'+esc(nm(v))+' an '+esc(nm(oth(v)))+(z.notiz?'<div class="muted" style="font-size:12.5px">'+esc(z.notiz)+'</div>':'')+'</td><td class="n">'+eur(num(z.betrag))+'</td><td class="n"><button class="btn sm" type="button" data-edit="za" data-id="'+esc(z.id)+'">Bearbeiten</button></td></tr>'}).join('')+'</tbody></table>':'<div class="muted">Für '+year+' wurde noch nichts bezahlt.</div>';
+  $('#ab-z').innerHTML=zList(false);
   var row=function(k,v,cls){return '<div class="'+(cls||'')+'">'+k+'</div><div class="'+(cls||'')+'" style="text-align:right">'+v+'</div>'};
   var sg=function(v){return (v<0?'− ':'')+eur(Math.abs(v))};
   $('#ab-final').innerHTML=
@@ -465,18 +480,18 @@ function openForm(type,rec,pre){
   if(type==='preis'){
     var pc=curPrice(rec),ps=(rec.preise||[]).map(function(p,i){return{p:p,i:i}}).sort(function(x,y){return pym(x.p.ab)-pym(y.p.ab)});
     var oz=nm(oth(rec.zahler==='B'?'B':'A')),endK=rec.bis?pym(rec.bis):null;
-    h+='<h2>Preis ändern: '+esc(rec.name)+'</h2><div class="hint">Bisher '+eur(num(pc.betrag))+' '+(INT[rec.intervall]||'monatlich')+', Anteil '+esc(oz)+' '+eur(shareOf(pc))+'. Ändere den Betrag, den Anteil oder beides. Frühere Monate bleiben, wie sie waren.</div>'+
+    h+='<h2>Preis ändern: '+esc(rec.name)+'</h2><div class="hint">Bisher '+(pc.nurAnteil?'':eur(num(pc.betrag))+' ')+(INT[rec.intervall]||'monatlich')+', Anteil '+esc(oz)+' '+eur(shareOf(pc))+'. Ändere den Betrag, den Anteil oder beides. Frühere Monate bleiben, wie sie waren.</div>'+
       (endK!=null?'<div class="note" style="margin:0">Dieser Eintrag endet derzeit mit '+fym(rec.bis)+'. Gilt der neue Preis später, läuft der Eintrag automatisch weiter.</div>':'')+
-      fld('f-betrag','Betrag ab dann (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(String(num(pc.betrag)).replace('.',','))+'">')+
+      fld('f-betrag','Gesamtbetrag ab dann (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(pc.nurAnteil?'':String(num(pc.betrag)).replace('.',','))+'">')+
       '<div class="f2">'+fld('f-von-m','Gilt ab',monSel('f-von-m',NOW.getFullYear()+'-'+(NOW.getMonth()+1)))+fld('f-von-y','Jahr','<input id="f-von-y" inputmode="numeric" value="'+NOW.getFullYear()+'">')+'</div>'+
       anteilBlock(pc,50)+
-      '<div class="f"><div class="lb">Bisherige Preise</div><div class="plist"><div><span>ab '+fym(rec.von)+': '+eur(num(rec.betrag))+', Anteil '+esc(oz)+' '+eur(shareOf(rec))+'</span><span class="muted">Start</span></div>'+
-      ps.map(function(x){return '<div><span>ab '+fym(x.p.ab)+': '+eur(num(x.p.betrag))+', Anteil '+esc(oz)+' '+eur(shareOf(x.p))+'</span><button class="btn sm" type="button" data-delpreis="'+x.i+'">Entfernen</button></div>'}).join('')+'</div></div>';
+      '<div class="f"><div class="lb">Bisherige Preise</div><div class="plist"><div><span>ab '+fym(rec.von)+': '+(rec.nurAnteil?'':eur(num(rec.betrag))+', ')+'Anteil '+esc(oz)+' '+eur(shareOf(rec))+'</span><span class="muted">Start</span></div>'+
+      ps.map(function(x){return '<div><span>ab '+fym(x.p.ab)+': '+(x.p.nurAnteil?'':eur(num(x.p.betrag))+', ')+'Anteil '+esc(oz)+' '+eur(shareOf(x.p))+'</span><button class="btn sm" type="button" data-delpreis="'+x.i+'">Entfernen</button></div>'}).join('')+'</div></div>';
   }else if(type==='fix'||type==='re'){
     var isFix=type==='fix',mehrOffen=!!(rec&&(e.notiz||e.bis||e.indexMonat||(e.kategorie&&e.kategorie!=='Sonstiges')));
     h+='<h2>'+(rec?(isFix?'Fixkosten bearbeiten':'Rechnung bearbeiten'):(isFix?'Neue Fixkosten':'Einmalige Rechnung'))+'</h2>'+
       fld('f-name','Wofür?','<input id="f-name" maxlength="80" value="'+esc(e.name)+'" placeholder="'+(isFix?'z. B. Internet':'z. B. Rauchfangkehrer')+'">')+
-      '<div class="f2">'+fld('f-betrag',isFix?((rec&&(rec.preise||[]).length)?'Betrag zu Beginn (€)':'Betrag (€)'):'Rechnungsbetrag (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(e.betrag!=null?String(e.betrag).replace('.',','):'')+'">')+
+      '<div class="f2">'+fld('f-betrag',isFix?((rec&&(rec.preise||[]).length)?'Gesamtbetrag zu Beginn (€)':'Gesamtbetrag (€)'):'Rechnungsbetrag (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(e.betrag!=null&&!e.nurAnteil?String(e.betrag).replace('.',','):'')+'">')+
       (isFix?fld('f-int','Wie oft?','<select id="f-int">'+Object.keys(INT).map(function(k){return '<option value="'+k+'"'+(e.intervall===k?' selected':'')+'>'+INT[k]+'</option>'}).join('')+'</select>')
             :fld('f-datum','Datum','<input id="f-datum" type="date" value="'+esc(e.datum||today)+'">'))+'</div>'+
       '<div class="f"><div class="lb">'+(isFix?'Wer zahlt die Rechnung?':'Wer hat bezahlt?')+'</div>'+seg('f-zahler',e.zahler,a,b)+'</div>'+
@@ -515,14 +530,18 @@ function anteilBlock(e,def){
 function zahlerVal(){if(cur&&cur.type==='preis')return cur.rec.zahler==='B'?'B':'A';var b=$('#f-zahler-b');return b&&b.checked?'B':'A'}
 function hintUpd(){var h=$('#f-anteil-h');if(!h)return;var b=num($('#f-betrag').value),a=num($('#f-anteil').value),z=zahlerVal(),sh=r2($('#f-art-e').checked?Math.min(b,a):b*a/100);
   var ta=$('#f-teil-a-t');if(ta)ta.textContent=nm(oth(z))+' zahlt alles';
+  if(!(b>0)){h.textContent=$('#f-art-e').checked&&a>0?'Anteil '+nm(oth(z))+': '+eur(a)+(cur.type==='re'?'':' je Zahlung')+'. Der Gesamtbetrag kann leer bleiben.':'Kennst du nur den Anteil? Dann „Anderer Anteil“ und „als Betrag (€)“ wählen, der Gesamtbetrag kann leer bleiben.';return}
   h.textContent='Anteil '+nm(oth(z))+': '+eur(sh)+(cur.type==='fix'||cur.type==='preis'?' je Zahlung':'')+', Anteil '+nm(z)+': '+eur(r2(b-sh))}
 function fail(t){var e=$('#f-err');e.textContent=t;e.hidden=false}
 function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function pad(n){return(n<10?'0':'')+n}
+var OHNE='Bitte den Gesamtbetrag eingeben. Kennst du nur den Anteil: „Anderer Anteil“ wählen und ihn „als Betrag (€)“ eintragen.';
 function collect(){
   var t=cur.type,d={};
   if(t==='preis'){
-    var e={};e.betrag=r2(num($('#f-betrag').value));if(!(e.betrag>0))return fail('Bitte den neuen Betrag eingeben.'),null;
+    var e={};e.betrag=r2(num($('#f-betrag').value));
+    if(!(e.betrag>0)&&$('#f-art-e').checked&&num($('#f-anteil').value)>0){e.betrag=r2(num($('#f-anteil').value));e.nurAnteil=true}
+    if(!(e.betrag>0))return fail(OHNE),null;
     var py=Math.round(num($('#f-von-y').value));if(py<2000||py>2100)return fail('Bitte das Jahr vierstellig angeben.'),null;
     e.ab=py+'-'+pad(+$('#f-von-m').value);
     if(pym(e.ab)<=pym(cur.rec.von))return fail('Der neue Preis muss nach dem Beginn ('+fym(cur.rec.von)+') gelten. Für den Startpreis bitte „Bearbeiten" verwenden.'),null;
@@ -533,7 +552,9 @@ function collect(){
     return d;
   }
   if(t==='set'){var na=$('#f-na').value.trim(),nb=$('#f-nb').value.trim();if(!na||!nb)return fail('Bitte beide Namen angeben.'),null;return{nameA:na,nameB:nb}}
-  d.betrag=r2(num($('#f-betrag').value));if(!(d.betrag>0))return fail('Bitte einen Betrag über 0 eingeben.'),null;
+  d.betrag=r2(num($('#f-betrag').value));
+  if(t!=='za'&&!(d.betrag>0)&&$('#f-art-e').checked&&num($('#f-anteil').value)>0){d.betrag=r2(num($('#f-anteil').value));d.nurAnteil=true}
+  if(!(d.betrag>0))return fail(t==='za'?'Bitte einen Betrag über 0 eingeben.':OHNE),null;
   d.notiz=$('#f-notiz').value.trim();
   if(t==='za'){d.von=zahlerVal();d.datum=$('#f-datum').value;d.jahr=Math.round(num($('#f-jahr').value));
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d.datum))return fail('Bitte ein Datum wählen.'),null;
@@ -613,7 +634,7 @@ $('#btn-demo').addEventListener('click',function(){
   next();
 });
 $('#year').addEventListener('change',function(){year=+this.value;this.blur();render()});
-function route(){var h=location.hash.slice(1);view=['uebersicht','fixkosten','rechnungen','abrechnung'].indexOf(h)>=0?h:'uebersicht';render()}
+function route(){var h=location.hash.slice(1);view=['uebersicht','fixkosten','rechnungen','zahlungen','abrechnung'].indexOf(h)>=0?h:'uebersicht';render()}
 window.addEventListener('hashchange',route);
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){if(view==='uebersicht')render()},150)});
 

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.2.2
+
+- Der Gesamtbetrag kann leer bleiben, wenn der Anteil als Euro-Betrag eingetragen wird
+- Neuer Reiter „Zahlungen" zum Ansehen, Bearbeiten und Löschen; die Reiter brechen am Handy um, statt abgeschnitten zu werden
+
 ## 1.2.1
 
 - „Preis ändern": Betrag ist vorbelegt, damit man auch nur den Anteil ändern kann; der Verlauf zeigt jetzt auch den Anteil
