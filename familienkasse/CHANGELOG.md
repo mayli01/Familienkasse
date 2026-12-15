@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.2.1
+
+- „Preis ändern": Betrag ist vorbelegt, damit man auch nur den Anteil ändern kann; der Verlauf zeigt jetzt auch den Anteil
+- Ein beendeter Eintrag läuft automatisch weiter, wenn ein späterer Preis eingetragen wird; Warnung, falls ein Preis nach dem Ende liegt
+- Übersicht zeigt, wie viel vom offenen Betrag aus dem gewählten Jahr und wie viel aus Vorjahren stammt
+
 ## 1.2.0
 
 - Preisänderungen bei Fixkosten: „Preis ändern" mit Datum, frühere Monate behalten den alten Preis

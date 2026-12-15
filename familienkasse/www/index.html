@@ -306,12 +306,13 @@ function rHinweise(){
 function rOverview(){
   rHinweise();
   var s=sums(year),c=carry(year),tot=r2(s.saldo+c);
-  $('#hero-k').textContent='Offener Betrag bis Ende '+year;
+  $('#hero-k').textContent='Insgesamt offen bis Ende '+year;
   $('#hero-v').textContent=eur(Math.abs(tot));
   $('#hero-d').textContent=Math.abs(tot)<0.005?'Alles ausgeglichen':dirText(tot);
-  var sub='';
-  if(year===NOW.getFullYear()){var t=sums(year,NOW.getMonth());var cur=r2(t.saldo+c);
-    sub='Stand Ende '+MONL[NOW.getMonth()]+': '+eur(Math.abs(cur))+(Math.abs(cur)<0.005?'':' '+dirText(cur))}
+  var tx=function(v){return eur(Math.abs(v))+(Math.abs(v)<0.005?'':' '+dirText(v))},sub='';
+  if(Math.abs(c)>=0.005)sub='Davon aus '+year+': '+tx(s.saldo)+'. Aus Vorjahren: '+tx(c)+'. ';
+  if(year===NOW.getFullYear()){var t=sums(year,NOW.getMonth());var cur2=r2(t.saldo+c);
+    if(Math.abs(cur2-tot)>=0.005)sub+='Stand Ende '+MONL[NOW.getMonth()]+': '+tx(cur2)+'.'}
   $('#hero-s').textContent=sub;
   var tile=function(k,v,x){return '<div class="card tile"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+x+'</div></div>'};
   $('#tiles').innerHTML=
@@ -385,7 +386,9 @@ function rFix(){
   $('#list-fix').innerHTML=L.length?L.map(function(f){
     var pr=curPrice(f),b=num(pr.betrag),sh=shareOf(pr),z=f.zahler==='B'?'B':'A';
     var ps=(f.preise||[]).slice().sort(function(a,b){return pym(a.ab)-pym(b.ab)});
-    var hist=ps.length?'<div class="d">Preise: ab '+fym(f.von)+' '+eur(num(f.betrag))+ps.map(function(p){return ' · ab '+fym(p.ab)+' '+eur(num(p.betrag))}).join('')+'</div>':'';
+    var hist=ps.length?'<div class="d">Verlauf: ab '+fym(f.von)+' '+eur(shareOf(f))+' von '+eur(num(f.betrag))+ps.map(function(p){return ' · ab '+fym(p.ab)+' '+eur(shareOf(p))+' von '+eur(num(p.betrag))}).join('')+'</div>':'';
+    var spaet=ps.filter(function(p){return f.bis&&pym(p.ab)>pym(f.bis)});
+    if(spaet.length)hist+='<div class="d" style="color:var(--ink)"><b>Achtung:</b> Der Eintrag endet mit '+fym(f.bis)+', der Preis ab '+fym(spaet[0].ab)+' wird deshalb nicht verrechnet. Unter „Bearbeiten“ bei „Endet mit“ auf „läuft weiter“ stellen.</div>';
     return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(f.name)+'<span class="chip'+(f._s===0?' on':'')+'">'+['aktiv','geplant','beendet'][f._s]+'</span>'+(faellig(f)?'<span class="chip">Preis prüfen</span>':'')+(f.beispiel?'<span class="chip">Beispiel</span>':'')+'</div>'+
       '<div class="d">bezahlt von '+esc(nm(z))+' · Anteil '+esc(nm(oth(z)))+': '+shareTxt(pr)+'</div>'+
       '<div class="d">'+fym(f.von)+' bis '+(f.bis?fym(f.bis):'laufend')+(f.notiz?' · '+esc(f.notiz):'')+'</div>'+hist+'</div>'+
@@ -461,12 +464,14 @@ function openForm(type,rec,pre){
   }
   if(type==='preis'){
     var pc=curPrice(rec),ps=(rec.preise||[]).map(function(p,i){return{p:p,i:i}}).sort(function(x,y){return pym(x.p.ab)-pym(y.p.ab)});
-    h+='<h2>Preis ändern: '+esc(rec.name)+'</h2><div class="hint">Bisher '+eur(num(pc.betrag))+' '+(INT[rec.intervall]||'monatlich')+'. Frühere Monate bleiben beim alten Preis.</div>'+
-      fld('f-betrag','Neuer Betrag (€)','<input id="f-betrag" inputmode="decimal" value="">')+
+    var oz=nm(oth(rec.zahler==='B'?'B':'A')),endK=rec.bis?pym(rec.bis):null;
+    h+='<h2>Preis ändern: '+esc(rec.name)+'</h2><div class="hint">Bisher '+eur(num(pc.betrag))+' '+(INT[rec.intervall]||'monatlich')+', Anteil '+esc(oz)+' '+eur(shareOf(pc))+'. Ändere den Betrag, den Anteil oder beides. Frühere Monate bleiben, wie sie waren.</div>'+
+      (endK!=null?'<div class="note" style="margin:0">Dieser Eintrag endet derzeit mit '+fym(rec.bis)+'. Gilt der neue Preis später, läuft der Eintrag automatisch weiter.</div>':'')+
+      fld('f-betrag','Betrag ab dann (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(String(num(pc.betrag)).replace('.',','))+'">')+
       '<div class="f2">'+fld('f-von-m','Gilt ab',monSel('f-von-m',NOW.getFullYear()+'-'+(NOW.getMonth()+1)))+fld('f-von-y','Jahr','<input id="f-von-y" inputmode="numeric" value="'+NOW.getFullYear()+'">')+'</div>'+
       anteilBlock(pc,50)+
-      '<div class="f"><div class="lb">Bisherige Preise</div><div class="plist"><div><span>ab '+fym(rec.von)+': '+eur(num(rec.betrag))+'</span><span class="muted">Start</span></div>'+
-      ps.map(function(x){return '<div><span>ab '+fym(x.p.ab)+': '+eur(num(x.p.betrag))+'</span><button class="btn sm" type="button" data-delpreis="'+x.i+'">Entfernen</button></div>'}).join('')+'</div></div>';
+      '<div class="f"><div class="lb">Bisherige Preise</div><div class="plist"><div><span>ab '+fym(rec.von)+': '+eur(num(rec.betrag))+', Anteil '+esc(oz)+' '+eur(shareOf(rec))+'</span><span class="muted">Start</span></div>'+
+      ps.map(function(x){return '<div><span>ab '+fym(x.p.ab)+': '+eur(num(x.p.betrag))+', Anteil '+esc(oz)+' '+eur(shareOf(x.p))+'</span><button class="btn sm" type="button" data-delpreis="'+x.i+'">Entfernen</button></div>'}).join('')+'</div></div>';
   }else if(type==='fix'||type==='re'){
     var isFix=type==='fix',mehrOffen=!!(rec&&(e.notiz||e.bis||e.indexMonat||(e.kategorie&&e.kategorie!=='Sonstiges')));
     h+='<h2>'+(rec?(isFix?'Fixkosten bearbeiten':'Rechnung bearbeiten'):(isFix?'Neue Fixkosten':'Einmalige Rechnung'))+'</h2>'+
@@ -524,7 +529,7 @@ function collect(){
     var pv=num($('#f-anteil').value);
     if($('#f-art-e').checked){if(pv<0||pv>e.betrag)return fail('Der Anteil darf nicht höher sein als der Betrag.'),null;e.anteilArt='betrag';e.anteilBetrag=r2(pv);e.anteil=r2(pv/e.betrag*100)}
     else{if(pv<0||pv>100)return fail('Der Anteil muss zwischen 0 und 100 % liegen.'),null;e.anteilArt='prozent';e.anteil=pv}
-    d=docOf(cur.rec);d.preise=(cur.rec.preise||[]).filter(function(p){return p.ab!==e.ab}).concat([e]).sort(function(x,y){return pym(x.ab)-pym(y.ab)});
+    d=docOf(cur.rec);if(d.bis&&pym(e.ab)>pym(d.bis))d.bis='';d.preise=(cur.rec.preise||[]).filter(function(p){return p.ab!==e.ab}).concat([e]).sort(function(x,y){return pym(x.ab)-pym(y.ab)});
     return d;
   }
   if(t==='set'){var na=$('#f-na').value.trim(),nb=$('#f-nb').value.trim();if(!na||!nb)return fail('Bitte beide Namen angeben.'),null;return{nameA:na,nameB:nb}}
