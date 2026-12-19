@@ -32,33 +32,44 @@ button,input,select,textarea{font:inherit;color:inherit}
 <div class="wrap">
 
 <style>
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px 0 10px}
-header h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 0 12px}
+header h1{font-size:24px;font-weight:700;letter-spacing:-.01em}
 header .sub{font-size:13px}
-.hctl{display:flex;gap:8px;align-items:center}
-.hctl select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;font-weight:600}
-nav{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--line);margin-bottom:14px}
-nav a{padding:9px 12px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
-nav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
-.note{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border:1px dashed var(--line);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:14px}
+.hctl{display:flex;gap:8px;align-items:center;flex:none}
+.hctl select{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:0 14px;min-height:44px;font-weight:600;font-size:16px}
+.hctl .btn{border-radius:99px;width:44px;padding:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;margin-bottom:14px}
+nav a{display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 6px;border-radius:10px;text-decoration:none;color:var(--muted);font-weight:600;font-size:15px;white-space:nowrap;min-width:0}
+nav a svg{flex:none;width:20px;height:20px}
+nav a[aria-current="page"]{background:var(--accent);color:var(--on-accent)}
+@media (max-width:700px){
+  body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;border-radius:0;border-width:1px 0 0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:0}
+  nav a{flex-direction:column;gap:3px;font-size:11px;font-weight:500;padding:4px 0;border-radius:12px}
+  nav a svg{width:24px;height:24px;box-sizing:content-box;padding:4px 14px;border-radius:99px}
+  nav a[aria-current="page"]{background:none;color:var(--ink);font-weight:700}
+  nav a[aria-current="page"] svg{background:var(--accent);color:var(--on-accent)}
+}
+.note{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 </style>
 <header>
-  <div>
+  <div style="min-width:0">
     <h1>Familienkasse</h1>
     <div class="sub muted" id="parties">Kostenteilung</div>
   </div>
   <div class="hctl">
-    <label class="muted" for="year">Jahr</label>
+    <label class="vh" for="year">Jahr</label>
     <select id="year"></select>
-    <button class="btn" id="btn-settings" type="button">Einstellungen</button>
+    <button class="btn" id="btn-settings" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></button>
   </div>
 </header>
 <nav aria-label="Bereiche">
-  <a href="#uebersicht">Übersicht</a>
-  <a href="#fixkosten">Fixkosten</a>
-  <a href="#rechnungen">Rechnungen</a>
-  <a href="#zahlungen">Zahlungen</a>
-  <a href="#abrechnung">Abrechnung</a>
+  <a href="#uebersicht"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg><span>Übersicht</span></a>
+  <a href="#fixkosten"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0114-3l2 2"/><path d="M20 4v4h-4"/><path d="M20 15a8 8 0 01-14 3l-2-2"/><path d="M4 20v-4h4"/></svg><span>Fixkosten</span></a>
+  <a href="#rechnungen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Rechnungen</span></a>
+  <a href="#zahlungen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M15 9.5a3.5 3.5 0 100 5M8 11h5M8 13.5h5"/></svg><span>Zahlungen</span></a>
+  <a href="#abrechnung"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8.5 9l1.5 1.5L13 7.5M8.5 15l1.5 1.5 3-3M15.5 9.5h.5M15.5 15.5h.5"/></svg><span>Abrechnung</span></a>
 </nav>
 <div class="note" id="status">Daten werden geladen …</div>
 <div class="note" id="demo" hidden><span>Du siehst Beispieldaten zum Ausprobieren.</span><button class="btn sm" id="btn-demo" type="button">Beispiele löschen</button></div>
@@ -110,6 +121,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   </div>
   <div id="hinweise"></div>
   <div class="tiles" id="tiles"></div>
+  <h2 class="zw">Auswertung</h2>
   <div class="grid2">
     <div class="card">
       <h2>Anteile pro Monat</h2>
@@ -159,15 +171,15 @@ button.chip.bel{cursor:pointer;background:var(--soft);color:var(--ink);font:inhe
 .belview .bel{margin-bottom:10px}
 </style>
 <section id="v-fixkosten" hidden>
-  <div class="bar"><div><h2>Fixkosten</h2><div class="muted" style="font-size:13px">Laufende Kosten mit Anteil. Bei einer Preisänderung den alten Eintrag beenden und einen neuen anlegen.</div></div><button class="btn pri" type="button" data-new="fix">+ Fixkosten</button></div>
+  <div class="bar"><div><h2>Fixkosten</h2><div class="muted" style="font-size:13px">Kosten, die regelmäßig kommen. Wird etwas teurer, auf „Preis ändern“ tippen.</div></div><button class="btn pri" type="button" data-new="fix">+ Fixkosten</button></div>
   <div class="list" id="list-fix"></div>
 </section>
 <section id="v-zahlungen" hidden>
-  <div class="bar"><div><h2 id="h-za">Zahlungen</h2><div class="muted" style="font-size:13px">Geld, das übergeben oder überwiesen wurde, um Offenes auszugleichen. Zum Ändern oder Löschen auf „Bearbeiten“ tippen.</div></div><button class="btn pri" type="button" data-new="za">+ Zahlung</button></div>
+  <div class="bar"><div><h2 id="h-za">Zahlungen</h2><div class="muted" style="font-size:13px">Geld, das übergeben oder überwiesen wurde.</div></div><button class="btn pri" type="button" data-new="za">+ Zahlung</button></div>
   <div class="list" id="list-za"></div>
 </section>
 <section id="v-rechnungen" hidden>
-  <div class="bar"><div><h2 id="h-re">Rechnungen</h2><div class="muted" style="font-size:13px">Einmalige Rechnungen, die eine Seite bezahlt hat und die andere ganz oder teilweise übernimmt.</div></div><button class="btn pri" type="button" data-new="re">+ Rechnung</button></div>
+  <div class="bar"><div><h2 id="h-re">Rechnungen</h2><div class="muted" style="font-size:13px">Einzelne Rechnungen, die geteilt oder zurückgezahlt werden.</div></div><button class="btn pri" type="button" data-new="re">+ Rechnung</button></div>
   <div class="list" id="list-re"></div>
 </section>
 
@@ -218,6 +230,45 @@ details.mehr .in{display:flex;flex-direction:column;gap:12px}
 .err{color:#c62828;font-size:13.5px;font-weight:500}
 .fbtn{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:4px}
 .fbtn div{display:flex;gap:8px}
+</style>
+<style>
+/* Gestaltung 1.4: große Flächen, eine Spalte am Handy, Formular als Blatt von unten */
+.card{border-radius:14px}
+.btn{border-radius:12px;min-height:48px;font-weight:600}
+.btn.sm{min-height:40px;border-radius:10px;font-weight:500}
+.hero{display:block;border-left:0;padding:20px}
+.hero .big{font-size:44px;margin:2px 0}
+.hero .dir{font-size:17px}
+.quick{margin-top:16px}
+.quick .btn{width:100%;font-size:18px!important;min-height:56px}
+.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:760px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+h2.zw{font-size:18px;margin:18px 0 8px}
+.bar h2{font-size:22px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start;border-left-width:5px}
+.row .t{font-size:17px}
+.row .d{font-size:14px}
+.row .amt b{font-size:19px}
+.row>.btn,.row>.acts{grid-column:1/-1;justify-self:start;margin-top:4px}
+.chip{margin:0 0 0 6px}
+button.chip.bel{min-height:28px}
+dialog{border-radius:18px}
+#frm{gap:14px}
+#frm h2{font-size:22px}
+.f label,.f .lb{font-size:14px}
+.f input,.f select,.f textarea{min-height:48px;font-size:16px;padding:10px 12px;border-radius:10px}
+.seg label{min-height:48px;display:flex;align-items:center;font-size:15px;border-radius:10px;padding:8px 12px}
+.seg label:has(input:checked){background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.wahl button{border-radius:14px;padding:16px}
+.fbtn{position:sticky;bottom:-18px;background:var(--card);padding:12px 0 18px;margin:0 0 -18px;border-top:1px solid var(--line)}
+.fbtn .btn.pri{min-width:130px}
+@media (max-width:700px){
+  .wrap{padding:0 12px 24px}
+  .bar>.btn,.bar>.acts{width:100%}
+  .bar>.acts .btn{flex:1 1 100%}
+  dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:92%;border-radius:20px 20px 0 0;border-width:1px 0 0}
+  .fbtn{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
 </style>
 <dialog id="dlg"><form id="frm" novalidate></form></dialog>
 

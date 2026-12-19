@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.4.0
+
+- Oberfläche neu gestaltet: Menü mit Symbolen, am Handy fest am unteren Rand
+- Größere Knöpfe und Eingabefelder, Formulare öffnen sich am Handy von unten, „Speichern“ bleibt immer sichtbar
+- Listen übersichtlicher: Name und Betrag oben, Knöpfe darunter
+
 ## 1.3.0
 
 - Rechnungen, Fixkosten und Zahlungen können Belege bekommen: Foto der Rechnung oder PDF hochladen, ansehen und wieder entfernen
