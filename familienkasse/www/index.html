@@ -465,6 +465,9 @@ function fld(id,label,inner,hint){return '<div class="f"><label for="'+id+'">'+l
 function seg(name,val,la,lb){return '<div class="seg"><label><input type="radio" name="'+name+'" id="'+name+'-a" value="A"'+(val!=='B'?' checked':'')+'>'+la+'</label><label><input type="radio" name="'+name+'" id="'+name+'-b" value="B"'+(val==='B'?' checked':'')+'>'+lb+'</label></div>'}
 function monSel(id,val,optional){var k=pym(val),h='<select id="'+id+'">'+(optional?'<option value="">läuft weiter</option>':'');
   for(var m=0;m<12;m++)h+='<option value="'+(m+1)+'"'+(k!=null&&k%12===m?' selected':'')+'>'+MONL[m]+'</option>';return h+'</select>'}
+function yearSel(id,val,optional){var v=parseInt(val,10),lo=Math.min(minYear(),NOW.getFullYear()-10),hi=NOW.getFullYear()+5;
+  if(v>1990){lo=Math.min(lo,v);hi=Math.max(hi,v)}var h='<select id="'+id+'">'+(optional?'<option value="">–</option>':'');
+  for(var y=hi;y>=lo;y--)h+='<option value="'+y+'"'+(y===v?' selected':'')+'>'+y+'</option>';return h+'</select>'}
 function katSel(v){return '<select id="f-kat">'+KATS.map(function(k){return '<option'+(k===(v||'Sonstiges')?' selected':'')+'>'+esc(k)+'</option>'}).join('')+'</select>'}
 function openForm(type,rec,pre){
   cur={type:type,rec:rec||null,del:false};var e=rec||pre||{},h='',today=NOW.toISOString().slice(0,10),a=esc(nm('A')),b=esc(nm('B'));
@@ -483,7 +486,7 @@ function openForm(type,rec,pre){
     h+='<h2>Preis ändern: '+esc(rec.name)+'</h2><div class="hint">Bisher '+(pc.nurAnteil?'':eur(num(pc.betrag))+' ')+(INT[rec.intervall]||'monatlich')+', Anteil '+esc(oz)+' '+eur(shareOf(pc))+'. Ändere den Betrag, den Anteil oder beides. Frühere Monate bleiben, wie sie waren.</div>'+
       (endK!=null?'<div class="note" style="margin:0">Dieser Eintrag endet derzeit mit '+fym(rec.bis)+'. Gilt der neue Preis später, läuft der Eintrag automatisch weiter.</div>':'')+
       fld('f-betrag','Gesamtbetrag ab dann (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(pc.nurAnteil?'':String(num(pc.betrag)).replace('.',','))+'">')+
-      '<div class="f2">'+fld('f-von-m','Gilt ab',monSel('f-von-m',NOW.getFullYear()+'-'+(NOW.getMonth()+1)))+fld('f-von-y','Jahr','<input id="f-von-y" inputmode="numeric" value="'+NOW.getFullYear()+'">')+'</div>'+
+      '<div class="f2">'+fld('f-von-m','Gilt ab',monSel('f-von-m',NOW.getFullYear()+'-'+(NOW.getMonth()+1)))+fld('f-von-y','Jahr',yearSel('f-von-y',NOW.getFullYear()))+'</div>'+
       anteilBlock(pc,50)+
       '<div class="f"><div class="lb">Bisherige Preise</div><div class="plist"><div><span>ab '+fym(rec.von)+': '+(rec.nurAnteil?'':eur(num(rec.betrag))+', ')+'Anteil '+esc(oz)+' '+eur(shareOf(rec))+'</span><span class="muted">Start</span></div>'+
       ps.map(function(x){return '<div><span>ab '+fym(x.p.ab)+': '+(x.p.nurAnteil?'':eur(num(x.p.betrag))+', ')+'Anteil '+esc(oz)+' '+eur(shareOf(x.p))+'</span><button class="btn sm" type="button" data-delpreis="'+x.i+'">Entfernen</button></div>'}).join('')+'</div></div>';
@@ -497,10 +500,10 @@ function openForm(type,rec,pre){
       '<div class="f"><div class="lb">'+(isFix?'Wer zahlt die Rechnung?':'Wer hat bezahlt?')+'</div>'+seg('f-zahler',e.zahler,a,b)+'</div>'+
       anteilBlock(e,isFix?50:100);
     if(isFix){var vk=pym(e.von),bk=pym(e.bis);
-      h+='<div class="f2">'+fld('f-von-m','Gilt ab',monSel('f-von-m',e.von||(NOW.getFullYear()+'-'+(NOW.getMonth()+1))))+fld('f-von-y','Jahr','<input id="f-von-y" inputmode="numeric" value="'+(vk!=null?Math.floor(vk/12):NOW.getFullYear())+'">')+'</div>'}
+      h+='<div class="f2">'+fld('f-von-m','Gilt ab',monSel('f-von-m',e.von||(NOW.getFullYear()+'-'+(NOW.getMonth()+1))))+fld('f-von-y','Jahr',yearSel('f-von-y',vk!=null?Math.floor(vk/12):NOW.getFullYear()))+'</div>'}
     h+='<details class="mehr"'+(mehrOffen?' open':'')+'><summary>Weitere Angaben (freiwillig)</summary><div class="in">'+fld('f-kat','Kategorie',katSel(e.kategorie));
     if(isFix){
-      h+='<div class="f2">'+fld('f-bis-m','Endet mit',monSel('f-bis-m',e.bis,true))+fld('f-bis-y','Jahr','<input id="f-bis-y" inputmode="numeric" value="'+(bk!=null?Math.floor(bk/12):'')+'">')+'</div>'+
+      h+='<div class="f2">'+fld('f-bis-m','Endet mit',monSel('f-bis-m',e.bis,true))+fld('f-bis-y','Jahr',yearSel('f-bis-y',bk!=null?Math.floor(bk/12):'',true))+'</div>'+
         fld('f-index','Jährliche Preisanpassung','<select id="f-index"><option value="">keine Erinnerung</option>'+MONL.map(function(m,i){return '<option value="'+(i+1)+'"'+(+e.indexMonat===i+1?' selected':'')+'>jedes Jahr im '+m+'</option>'}).join('')+'</select>','Die Familienkasse erinnert dann daran, den neuen Betrag einzutragen.')}
     h+=fld('f-notiz','Notiz','<input id="f-notiz" maxlength="140" value="'+esc(e.notiz)+'">')+'</div></details>';
   }else if(type==='za'){
@@ -508,7 +511,7 @@ function openForm(type,rec,pre){
       '<div class="f"><div class="lb">Wer hat gezahlt?</div>'+seg('f-zahler',e.von||'B',a+' an '+b,b+' an '+a)+'</div>'+
       '<div class="f2">'+fld('f-betrag','Betrag (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(e.betrag!=null?String(e.betrag).replace('.',','):'')+'">')+
       fld('f-datum','Datum','<input id="f-datum" type="date" value="'+esc(e.datum||today)+'">')+'</div>'+
-      fld('f-jahr','Gilt für Abrechnungsjahr','<input id="f-jahr" inputmode="numeric" value="'+esc(e.jahr||year)+'">','Eine Zahlung im Jänner kann so noch das Vorjahr ausgleichen.')+
+      fld('f-jahr','Gilt für Abrechnungsjahr',yearSel('f-jahr',e.jahr||year),'Eine Zahlung im Jänner kann so noch das Vorjahr ausgleichen.')+
       fld('f-notiz','Notiz','<input id="f-notiz" maxlength="140" value="'+esc(e.notiz)+'">');
   }else{
     h+='<h2>Einstellungen</h2>'+fld('f-na','Name Seite 1','<input id="f-na" maxlength="30" value="'+a+'">')+fld('f-nb','Name Seite 2','<input id="f-nb" maxlength="30" value="'+b+'">')+
@@ -517,6 +520,7 @@ function openForm(type,rec,pre){
   }
   h+='<div class="err" id="f-err" role="alert" hidden></div><div class="fbtn"><div>'+(rec&&type!=='preis'?'<button class="btn" type="button" id="f-del">Löschen</button>':'')+'</div><div><button class="btn" type="button" id="f-cancel">Abbrechen</button><button class="btn pri" type="submit" id="f-ok">Speichern</button></div></div>';
   frm.innerHTML=h;hintUpd();
+  var bmS=$('#f-bis-m'),byS=$('#f-bis-y');if(bmS&&byS)bmS.addEventListener('change',function(){if(bmS.value&&!byS.value)byS.value=String(NOW.getFullYear());if(!bmS.value)byS.value=''});
   if(!dlg.open){if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','')}
 }
 function anteilBlock(e,def){

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.2.3
+
+- Jahre werden in allen Formularen aus einer Liste ausgewählt statt über die Tastatur eingetippt
+
 ## 1.2.2
 
 - Der Gesamtbetrag kann leer bleiben, wenn der Anteil als Euro-Betrag eingetragen wird
