@@ -7,7 +7,10 @@ Läuft als App (früher: Add-on) in Home Assistant und erscheint in der Seitenle
 
 - Alle Einträge liegen in der App unter `/data/familienkasse.json` und sind in den
   Home-Assistant-Backups enthalten.
+- Hochgeladene Rechnungen und Belege liegen unter `/data/belege/` und sind ebenfalls in den
+  Home-Assistant-Backups enthalten.
 - In der App unter „Einstellungen" lässt sich eine Sicherung herunterladen und wieder einspielen.
+  Diese Sicherung enthält nur die Einträge, nicht die Belege.
 - Die Oberfläche ist nur über Home Assistant erreichbar, es wird kein eigener Port geöffnet.
 - Beim Deinstallieren der App werden die Daten gelöscht. Vorher eine Sicherung herunterladen.
 

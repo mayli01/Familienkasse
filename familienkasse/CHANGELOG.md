@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.3.0
+
+- Rechnungen, Fixkosten und Zahlungen können Belege bekommen: Foto der Rechnung oder PDF hochladen, ansehen und wieder entfernen
+- Fotos werden vor dem Hochladen verkleinert; in den Listen zeigt „Beleg ansehen“, wo einer hinterlegt ist
+
 ## 1.2.3
 
 - Jahre werden in allen Formularen aus einer Liste ausgewählt statt über die Tastatur eingetippt

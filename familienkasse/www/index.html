@@ -146,6 +146,17 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .row .amt span{display:block;font-size:12.5px;color:var(--muted)}
 .chip{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:6px;color:var(--muted);font-weight:500}
 .chip.on{color:var(--good);border-color:var(--good)}
+button.chip.bel{cursor:pointer;background:var(--soft);color:var(--ink);font:inherit;font-size:12px;padding:2px 9px}
+.belege{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.bel a.btn{color:inherit}
+.bel{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.bel .th{width:44px;height:44px;flex:none;border-radius:6px;object-fit:cover;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--muted)}
+.bel .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.bel .nm span{display:block;font-size:12px;color:var(--muted)}
+.belup{display:inline-flex;gap:8px;flex-wrap:wrap}
+.belup input{position:absolute;width:1px;height:1px;opacity:0}
+.belview img{display:block;max-width:100%;border-radius:8px;border:1px solid var(--line);margin-bottom:8px}
+.belview .bel{margin-bottom:10px}
 </style>
 <section id="v-fixkosten" hidden>
   <div class="bar"><div><h2>Fixkosten</h2><div class="muted" style="font-size:13px">Laufende Kosten mit Anteil. Bei einer Preisänderung den alten Eintrag beenden und einen neuen anlegen.</div></div><button class="btn pri" type="button" data-new="fix">+ Fixkosten</button></div>
@@ -395,7 +406,7 @@ function rFix(){
     var hist=ps.length?'<div class="d">Verlauf: ab '+fym(f.von)+' '+eur(shareOf(f))+vonTxt(f)+ps.map(function(p){return ' · ab '+fym(p.ab)+' '+eur(shareOf(p))+vonTxt(p)}).join('')+'</div>':'';
     var spaet=ps.filter(function(p){return f.bis&&pym(p.ab)>pym(f.bis)});
     if(spaet.length)hist+='<div class="d" style="color:var(--ink)"><b>Achtung:</b> Der Eintrag endet mit '+fym(f.bis)+', der Preis ab '+fym(spaet[0].ab)+' wird deshalb nicht verrechnet. Unter „Bearbeiten“ bei „Endet mit“ auf „läuft weiter“ stellen.</div>';
-    return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(f.name)+'<span class="chip'+(f._s===0?' on':'')+'">'+['aktiv','geplant','beendet'][f._s]+'</span>'+(faellig(f)?'<span class="chip">Preis prüfen</span>':'')+(f.beispiel?'<span class="chip">Beispiel</span>':'')+'</div>'+
+    return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(f.name)+'<span class="chip'+(f._s===0?' on':'')+'">'+['aktiv','geplant','beendet'][f._s]+'</span>'+(faellig(f)?'<span class="chip">Preis prüfen</span>':'')+(f.beispiel?'<span class="chip">Beispiel</span>':'')+belChip('fix',f)+'</div>'+
       '<div class="d">bezahlt von '+esc(nm(z))+' · Anteil '+esc(nm(oth(z)))+': '+shareTxt(pr)+'</div>'+
       '<div class="d">'+fym(f.von)+' bis '+(f.bis?fym(f.bis):'laufend')+(f.notiz?' · '+esc(f.notiz):'')+'</div>'+hist+'</div>'+
       '<div class="amt"><b>'+eur(sh)+'</b><span>'+(pr.nurAnteil?'':'von '+eur(b)+' ')+(INT[f.intervall]||'monatlich')+'</span></div>'+
@@ -405,7 +416,7 @@ function zList(leerKarte){
   var Z=S.za.filter(function(z){return +z.jahr===year}).sort(function(a,b){return String(a.datum).localeCompare(String(b.datum))});
   if(!Z.length){var t='Für '+year+' ist noch keine Zahlung eingetragen.';return leerKarte?emptyBox(t):'<div class="muted">'+t+'</div>'}
   return Z.map(function(z){var v=z.von==='A'?'A':'B';
-    return '<div class="card row p'+oth(v).toLowerCase()+'"><div class="main"><div class="t">'+esc(nm(v))+' an '+esc(nm(oth(v)))+'</div>'+
+    return '<div class="card row p'+oth(v).toLowerCase()+'"><div class="main"><div class="t">'+esc(nm(v))+' an '+esc(nm(oth(v)))+belChip('za',z)+'</div>'+
       '<div class="d">'+fdate(z.datum)+' · zählt für '+esc(z.jahr)+(z.notiz?' · '+esc(z.notiz):'')+'</div></div>'+
       '<div class="amt"><b>'+eur(num(z.betrag))+'</b></div>'+
       '<button class="btn sm" type="button" data-edit="za" data-id="'+esc(z.id)+'">Bearbeiten</button></div>'}).join('');
@@ -416,7 +427,7 @@ function rRe(){
   var L=S.re.filter(function(r){return +String(r.datum||'').slice(0,4)===year}).sort(function(a,b){return String(b.datum).localeCompare(String(a.datum))});
   $('#list-re').innerHTML=L.length?L.map(function(r){
     var b=num(r.betrag),sh=shareOf(r),z=r.zahler==='B'?'B':'A';
-    return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(r.name)+(r.beispiel?'<span class="chip">Beispiel</span>':'')+'</div>'+
+    return '<div class="card row p'+z.toLowerCase()+'"><div class="main"><div class="t">'+esc(r.name)+(r.beispiel?'<span class="chip">Beispiel</span>':'')+belChip('re',r)+'</div>'+
       '<div class="d">'+fdate(r.datum)+' · '+esc(r.kategorie||'Sonstiges')+' · bezahlt von '+esc(nm(z))+' · Anteil '+esc(nm(oth(z)))+': '+shareTxt(r)+(r.notiz?' · '+esc(r.notiz):'')+'</div></div>'+
       '<div class="amt"><b>'+eur(sh)+'</b>'+(r.nurAnteil?'':'<span>von '+eur(b)+'</span>')+'</div>'+
       '<button class="btn sm" type="button" data-edit="re" data-id="'+esc(r.id)+'">Bearbeiten</button></div>'}).join(''):emptyBox('Für '+year+' sind keine Rechnungen eingetragen.');
@@ -469,14 +480,59 @@ function yearSel(id,val,optional){var v=parseInt(val,10),lo=Math.min(minYear(),N
   if(v>1990){lo=Math.min(lo,v);hi=Math.max(hi,v)}var h='<select id="'+id+'">'+(optional?'<option value="">–</option>':'');
   for(var y=hi;y>=lo;y--)h+='<option value="'+y+'"'+(y===v?' selected':'')+'>'+y+'</option>';return h+'</select>'}
 function katSel(v){return '<select id="f-kat">'+KATS.map(function(k){return '<option'+(k===(v||'Sonstiges')?' selected':'')+'>'+esc(k)+'</option>'}).join('')+'</select>'}
+var BEL_MAX=15*1024*1024;
+function belUrl(b){return 'api/beleg/'+encodeURIComponent(b.id)}
+function belSize(n){return n>=1048576?(Math.round(n/104857.6)/10).toString().replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' kB'}
+function belThumb(b){return b.typ==='pdf'?'<div class="th">PDF</div>':'<img class="th" src="'+belUrl(b)+'" alt="">'}
+function belegBlock(){return '<div class="f"><div class="lb">Rechnung / Beleg (freiwillig)</div><div class="belege" id="f-belege"></div>'+
+  '<div class="belup"><label class="btn sm" for="f-file">Foto oder Datei hinzufügen</label><input id="f-file" type="file" accept="image/*,application/pdf" multiple></div>'+
+  '<div class="hint" id="f-bel-h">Ein Foto der Rechnung oder ein PDF. Fotos werden verkleinert gespeichert.</div></div>'}
+function belRender(){var c=$('#f-belege');if(!c)return;
+  c.innerHTML=cur.belege.map(function(b,i){return '<div class="bel">'+belThumb(b)+'<div class="nm">'+esc(b.name||'Beleg')+'<span>'+(b.typ==='pdf'?'PDF':'Bild')+', '+belSize(b.size||0)+'</span></div>'+
+    '<a class="btn sm" href="'+belUrl(b)+'" target="_blank" rel="noopener">Ansehen</a><button class="btn sm" type="button" data-belrm="'+i+'">Entfernen</button></div>'}).join('')}
+function belPrep(f){
+  return new Promise(function(ok,no){
+    var t=(f.type||'').toLowerCase();
+    if(t==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>BEL_MAX)return no('Das PDF ist größer als 15 MB.');return ok({blob:f,type:'application/pdf'})}
+    if(t.indexOf('image/')!==0)return no('Bitte ein Foto oder ein PDF wählen.');
+    var url=URL.createObjectURL(f),img=new Image();
+    img.onload=function(){var w=img.naturalWidth,h=img.naturalHeight,m=2400,k=Math.min(1,m/Math.max(w,h));
+      var cv=document.createElement('canvas');cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+      var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+      cv.toBlob(function(bl){if(bl)ok({blob:bl,type:'image/jpeg'});else no('Das Foto konnte nicht verarbeitet werden.')},'image/jpeg',0.85)};
+    img.onerror=function(){URL.revokeObjectURL(url);
+      if(['image/jpeg','image/png','image/webp'].indexOf(t)>=0&&f.size<=BEL_MAX)ok({blob:f,type:t});
+      else no('Dieses Bildformat wird nicht unterstützt. Bitte als JPG oder PDF speichern.')};
+    img.src=url;
+  });
+}
+function belUpload(files){
+  var h=$('#f-bel-h'),list=Array.prototype.slice.call(files||[]);if(!list.length)return;
+  cur.uploading=(cur.uploading||0)+1;h.textContent='Wird hochgeladen …';
+  var next=function(){var f=list.shift();if(!f){cur.uploading--;if(!cur.uploading)h.textContent='Fertig. Zum Übernehmen noch „Speichern“ drücken.';belRender();return}
+    belPrep(f).then(function(x){return fetch('api/beleg',{method:'POST',headers:{'Content-Type':x.type},body:x.blob}).then(function(r){if(!r.ok)throw r.status===413?'Die Datei ist zu groß (höchstens 15 MB).':'Hochladen hat nicht geklappt.';return r.json()})})
+      .then(function(j){cur.belege.push({id:j.id,typ:j.typ,size:j.size,name:String(f.name||'Beleg').slice(0,80)});belRender();next()},
+        function(m){cur.uploading--;h.textContent=typeof m==='string'?m:'Hochladen hat nicht geklappt.';belRender()})};
+  next();
+}
+function belChip(k,r){var n=(r.belege||[]).length;return n?'<button type="button" class="chip bel" data-beleg="'+k+'" data-id="'+esc(r.id)+'">'+(n>1?n+' Belege':'Beleg')+' ansehen</button>':''}
 function openForm(type,rec,pre){
-  cur={type:type,rec:rec||null,del:false};var e=rec||pre||{},h='',today=NOW.toISOString().slice(0,10),a=esc(nm('A')),b=esc(nm('B'));
+  cur={type:type,rec:rec||null,del:false,belege:((rec||pre||{}).belege||[]).slice(),uploading:0};var e=rec||pre||{},h='',today=NOW.toISOString().slice(0,10),a=esc(nm('A')),b=esc(nm('B'));
   if(type==='wahl'){
     frm.innerHTML='<h2>Was möchtest du eintragen?</h2><div class="wahl">'+
       '<button type="button" data-new="fix"><b>Fixkosten</b><span>Laufende Kosten, die regelmäßig kommen, z. B. Internet, Versicherung, Strom</span></button>'+
       '<button type="button" data-new="re"><b>Einmalige Rechnung</b><span>Eine einzelne Rechnung, die geteilt oder zurückgezahlt wird</span></button>'+
       '<button type="button" data-new="za"><b>Zahlung</b><span>Geld wurde übergeben oder überwiesen, um Schulden auszugleichen</span></button></div>'+
       '<div class="fbtn"><div></div><div><button class="btn" type="button" id="f-cancel">Abbrechen</button></div></div>';
+    if(!dlg.open){if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','')}
+    return;
+  }
+  if(type==='beleg'){
+    frm.innerHTML='<h2>'+esc(rec.name||'Beleg')+'</h2><div class="belview">'+(rec.belege||[]).map(function(b){
+      return (b.typ==='pdf'?'':'<a href="'+belUrl(b)+'" target="_blank" rel="noopener"><img src="'+belUrl(b)+'" alt="Beleg"></a>')+
+        '<div class="bel">'+belThumb(b)+'<div class="nm">'+esc(b.name||'Beleg')+'<span>'+(b.typ==='pdf'?'PDF':'Bild')+', '+belSize(b.size||0)+'</span></div>'+
+        '<a class="btn sm" href="'+belUrl(b)+'" target="_blank" rel="noopener">Öffnen</a><a class="btn sm" href="'+belUrl(b)+'" download="'+esc(b.name||('Beleg.'+b.typ))+'">Speichern</a></div>'}).join('')+'</div>'+
+      '<div class="fbtn"><div></div><div><button class="btn" type="button" id="f-cancel">Schließen</button></div></div>';
     if(!dlg.open){if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','')}
     return;
   }
@@ -501,6 +557,7 @@ function openForm(type,rec,pre){
       anteilBlock(e,isFix?50:100);
     if(isFix){var vk=pym(e.von),bk=pym(e.bis);
       h+='<div class="f2">'+fld('f-von-m','Gilt ab',monSel('f-von-m',e.von||(NOW.getFullYear()+'-'+(NOW.getMonth()+1))))+fld('f-von-y','Jahr',yearSel('f-von-y',vk!=null?Math.floor(vk/12):NOW.getFullYear()))+'</div>'}
+    h+=belegBlock();
     h+='<details class="mehr"'+(mehrOffen?' open':'')+'><summary>Weitere Angaben (freiwillig)</summary><div class="in">'+fld('f-kat','Kategorie',katSel(e.kategorie));
     if(isFix){
       h+='<div class="f2">'+fld('f-bis-m','Endet mit',monSel('f-bis-m',e.bis,true))+fld('f-bis-y','Jahr',yearSel('f-bis-y',bk!=null?Math.floor(bk/12):'',true))+'</div>'+
@@ -512,14 +569,15 @@ function openForm(type,rec,pre){
       '<div class="f2">'+fld('f-betrag','Betrag (€)','<input id="f-betrag" inputmode="decimal" value="'+esc(e.betrag!=null?String(e.betrag).replace('.',','):'')+'">')+
       fld('f-datum','Datum','<input id="f-datum" type="date" value="'+esc(e.datum||today)+'">')+'</div>'+
       fld('f-jahr','Gilt für Abrechnungsjahr',yearSel('f-jahr',e.jahr||year),'Eine Zahlung im Jänner kann so noch das Vorjahr ausgleichen.')+
-      fld('f-notiz','Notiz','<input id="f-notiz" maxlength="140" value="'+esc(e.notiz)+'">');
+      fld('f-notiz','Notiz','<input id="f-notiz" maxlength="140" value="'+esc(e.notiz)+'">')+belegBlock();
   }else{
     h+='<h2>Einstellungen</h2>'+fld('f-na','Name Seite 1','<input id="f-na" maxlength="30" value="'+a+'">')+fld('f-nb','Name Seite 2','<input id="f-nb" maxlength="30" value="'+b+'">')+
       '<div class="f"><div class="lb">Sicherung</div><div><a class="btn sm" href="api/export" download style="text-decoration:none;display:inline-block">Sicherung herunterladen</a></div></div>'+
       fld('f-imp','Sicherung einspielen','<input id="f-imp" type="file" accept=".json,application/json">','Ersetzt alle vorhandenen Einträge durch den Inhalt der Datei.')+'<div><button class="btn sm" type="button" id="f-impgo">Datei einspielen</button></div>';
   }
   h+='<div class="err" id="f-err" role="alert" hidden></div><div class="fbtn"><div>'+(rec&&type!=='preis'?'<button class="btn" type="button" id="f-del">Löschen</button>':'')+'</div><div><button class="btn" type="button" id="f-cancel">Abbrechen</button><button class="btn pri" type="submit" id="f-ok">Speichern</button></div></div>';
-  frm.innerHTML=h;hintUpd();
+  frm.innerHTML=h;hintUpd();belRender();
+  var fi=$('#f-file');if(fi)fi.addEventListener('change',function(){belUpload(fi.files);fi.value=''});
   var bmS=$('#f-bis-m'),byS=$('#f-bis-y');if(bmS&&byS)bmS.addEventListener('change',function(){if(bmS.value&&!byS.value)byS.value=String(NOW.getFullYear());if(!bmS.value)byS.value=''});
   if(!dlg.open){if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','')}
 }
@@ -586,7 +644,8 @@ function docOf(rec){var d={};Object.keys(rec).forEach(function(k){if(k!=='id'&&k
 function putFix(rec,d){if(db)return db.doc(COL.fix+'/'+rec.id).set(d);localPut('fix',rec.id,d);return Promise.resolve()}
 function localPut(k,id,d){var i=S[k].findIndex(function(x){return x.id===id});var o=Object.assign({id:id},d);if(i<0)S[k].push(o);else S[k][i]=o}
 frm.addEventListener('submit',function(ev){
-  ev.preventDefault();var d=collect();if(!d)return;var ok=$('#f-ok');ok.disabled=true;var p;
+  ev.preventDefault();if(cur.uploading)return fail('Bitte warten, bis der Beleg hochgeladen ist.');var d=collect();if(!d)return;
+  if(cur.type==='fix'||cur.type==='re'||cur.type==='za'){if(cur.belege.length)d.belege=cur.belege;else delete d.belege}var ok=$('#f-ok');ok.disabled=true;var p;
   if(cur.type==='set'){if(db)p=db.doc('settings/main').set(d);else{S.settings=d;p=Promise.resolve()}}
   else{var kk=cur.type==='preis'?'fix':cur.type,id=cur.rec?cur.rec.id:newId();if(db)p=db.doc(COL[kk]+'/'+id).set(d);else{localPut(kk,id,d);p=Promise.resolve()}}
   p.then(function(){dlg.close();render()},function(e){ok.disabled=false;writeErr(e)});
@@ -601,6 +660,7 @@ frm.addEventListener('change',function(ev){
 });
 frm.addEventListener('click',function(ev){
   var t=ev.target;if(t.id==='f-cancel'){dlg.close();return}
+  if(t.dataset&&t.dataset.belrm!=null){cur.belege.splice(+t.dataset.belrm,1);belRender();$('#f-bel-h').textContent='Entfernt. Zum Übernehmen noch „Speichern“ drücken.';return}
   if(t.id==='f-impgo'){
     var file=$('#f-imp').files[0];if(!file)return fail('Bitte zuerst eine Sicherungsdatei wählen.');
     if(!cur.imp){cur.imp=true;t.textContent='Alle Einträge ersetzen?';return}
@@ -615,7 +675,8 @@ frm.addEventListener('click',function(ev){
   p.then(function(){dlg.close();render()},writeErr);
 });
 document.addEventListener('click',function(ev){
-  var t=ev.target.closest('[data-new],[data-edit],[data-preis],[data-indexok]');if(!t)return;
+  var t=ev.target.closest('[data-new],[data-edit],[data-preis],[data-indexok],[data-beleg]');if(!t)return;
+  if(t.dataset.beleg){var rb=S[t.dataset.beleg].filter(function(x){return x.id===t.dataset.id})[0];if(rb)openForm('beleg',rb);return}
   var fx=function(id){return S.fix.filter(function(x){return x.id===id})[0]};
   if(t.dataset.preis){var r1=fx(t.dataset.preis);if(r1)openForm('preis',r1);return}
   if(t.dataset.indexok){var r3=fx(t.dataset.indexok);if(r3){var d3=docOf(r3);d3.indexOk=NOW.getFullYear();putFix(r3,d3).then(render,function(){})}return}

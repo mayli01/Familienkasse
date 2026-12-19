@@ -23,6 +23,12 @@ ALLOWED = {"172.30.32.2", "127.0.0.1"}  # 172.30.32.2 = Ingress von Home Assista
 MAX_DOC = 16 * 1024
 MAX_IMPORT = 5 * 1024 * 1024
 MAX_DOCS = 5000
+BELEG_DIR = os.path.join(DATA_DIR, "belege")
+MAX_BELEG = 15 * 1024 * 1024
+BELEG_TYPES = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+BELEG_CTYPE = {v: k for k, v in BELEG_TYPES.items()}
+FID_RE = re.compile(r"^[a-z0-9]{20}\.(pdf|jpg|png|webp)$")
+ORPHAN_AGE = 6 * 3600  # hochgeladen, aber nie gespeichert: nach 6 Stunden entfernen
 
 lock = threading.Lock()
 
@@ -52,6 +58,46 @@ def clean(obj):
     return state
 
 
+def beleg_ok(ext, head):
+    """Prueft, ob der Dateiinhalt zur Endung passt."""
+    if ext == "pdf":
+        return head.startswith(b"%PDF-")
+    if ext == "jpg":
+        return head.startswith(b"\xff\xd8\xff")
+    if ext == "png":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext == "webp":
+        return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    return False
+
+
+def beleg_refs(state):
+    refs = set()
+    for col in COLS:
+        for doc in state.get(col, {}).values():
+            for b in doc.get("belege") or []:
+                if isinstance(b, dict) and FID_RE.match(str(b.get("id", ""))):
+                    refs.add(b["id"])
+    return refs
+
+
+def belege_aufraeumen(state):
+    """Entfernt Belege, die kein Eintrag mehr kennt und die aelter als ORPHAN_AGE sind."""
+    try:
+        names = os.listdir(BELEG_DIR)
+    except OSError:
+        return
+    refs = beleg_refs(state)
+    now = time.time()
+    for name in names:
+        path = os.path.join(BELEG_DIR, name)
+        try:
+            if name not in refs and now - os.path.getmtime(path) > ORPHAN_AGE:
+                os.remove(path)
+        except OSError:
+            pass
+
+
 def load():
     if not os.path.exists(FILE):
         return empty()
@@ -78,6 +124,7 @@ def save():
     if os.path.exists(FILE):
         shutil.copy2(FILE, FILE + ".bak")
     os.replace(tmp, FILE)
+    belege_aufraeumen(STATE)
 
 
 
@@ -463,7 +510,7 @@ def push_loop():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Familienkasse/1.2"
+    server_version = "Familienkasse/1.3"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -533,6 +580,17 @@ class Handler(BaseHTTPRequestHandler):
                 data = abrechnung_pdf(STATE, y)
             self.reply(200, data, "application/pdf",
                        {"Content-Disposition": 'attachment; filename="Abrechnung-%d.pdf"' % y})
+        elif len(parts) == 3 and parts[:2] == ["api", "beleg"] and FID_RE.match(parts[2]):
+            path = os.path.join(BELEG_DIR, parts[2])
+            if not os.path.isfile(path):
+                self.reply(404, {"error": "Beleg nicht gefunden"})
+                return
+            with open(path, "rb") as fh:
+                data = fh.read()
+            ext = parts[2].rsplit(".", 1)[1]
+            self.reply(200, data, BELEG_CTYPE[ext],
+                       {"Content-Disposition": 'inline; filename="Beleg.%s"' % ext,
+                        "X-Content-Type-Options": "nosniff"})
         elif parts == ["api", "export"]:
             name = "familienkasse-%s.json" % time.strftime("%Y-%m-%d")
             with lock:
@@ -575,9 +633,40 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, STATE)
         push_later()
 
+    def beleg_upload(self):
+        ctype = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        ext = BELEG_TYPES.get(ctype)
+        if not ext:
+            self.reply(415, {"error": "Nur PDF, JPG, PNG oder WebP"})
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            size = -1
+        if size <= 0 or size > MAX_BELEG:
+            self.close_connection = True
+            self.reply(413, {"error": "Datei zu gross"})
+            return
+        data = self.rfile.read(size)
+        if len(data) != size or not beleg_ok(ext, data[:16]):
+            self.reply(400, {"error": "Datei passt nicht zum Typ"})
+            return
+        os.makedirs(BELEG_DIR, exist_ok=True)
+        fid = "%s.%s" % (os.urandom(10).hex(), ext)
+        tmp = os.path.join(BELEG_DIR, "." + fid + ".tmp")
+        with open(tmp, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, os.path.join(BELEG_DIR, fid))
+        self.reply(200, {"id": fid, "typ": ext, "size": size})
+
     def do_POST(self):
         global STATE
         if not self.allowed():
+            return
+        if self.route() == ["api", "beleg"]:
+            self.beleg_upload()
             return
         if self.route() != ["api", "import"]:
             self.reply(404, {"error": "Unbekannt"})
@@ -601,6 +690,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     os.makedirs(DATA_DIR, exist_ok=True)
     STATE = load()
+    belege_aufraeumen(STATE)
     print("Familienkasse laeuft auf Port %d, Daten in %s" % (PORT, FILE), flush=True)
     print("Sensoren: %s, Zeitzone: %s" % ("an" if TOKEN else "aus", time.strftime("%Z")), flush=True)
     threading.Thread(target=push_loop, daemon=True).start()
